@@ -12,4 +12,4 @@ COPY frontend ./frontend
 
 ENV STOCKFISH_PATH=/usr/games/stockfish
 
-CMD uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000}
+CMD python -m uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000}
