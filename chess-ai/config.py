@@ -1,0 +1,1 @@
+STOCKFISH_PATH = r"C:\chess-bro\chess-ai\engines\stockfish\stockfish\stockfish-windows-x86-64-universal.exe"
