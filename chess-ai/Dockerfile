@@ -10,6 +10,8 @@ COPY config.py .
 COPY backend ./backend
 COPY frontend ./frontend
 COPY engine ./engine
+COPY modeling ./modeling
+
 ENV STOCKFISH_PATH=/usr/games/stockfish
 
 CMD python -m uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000}

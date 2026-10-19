@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from config import STOCKFISH_PATH
 from engine.analysis import analyse_move, position_eval
-
+from modeling.bayes_grid import GridEstimator
 play_engine = None        # the weakened bot (what Riya plays against)
 analysis_engine = None    # full-strength judge (measures Riya's moves)
 play_lock = threading.Lock()
@@ -35,12 +35,21 @@ class NewGameRequest(BaseModel):
     player_color: str = "white"
 
 
+class HistoryItem(BaseModel):
+    cpl: float
+    ply: int
+
+
 class MoveRequest(BaseModel):
     fen: str
-    move: str        # like "e2e4"
+    move: str                          # like "e2e4"
+    history: list[HistoryItem] = []    # CPL of Riya's earlier moves this game
+    prior_rating: int = 900            # the level she picked before the game
 
 
-def build_state(board, last_move=None, analysis=None):
+
+
+def build_state(board, last_move=None, analysis=None, estimate=None):
     dests = {}
     for m in board.legal_moves:
         dests.setdefault(chess.square_name(m.from_square), []).append(
@@ -58,7 +67,7 @@ def build_state(board, last_move=None, analysis=None):
         "result": board.result() if over else None,
         "last_move": last_move,
         "analysis": analysis,      # judgement of the player's move (or None)
-        "eval": ev,                # eval of the position, white's point of view
+        "eval": ev,         "estimate": estimate,      # live rating belief (or None)               # eval of the position, white's point of view
     }
 
 
@@ -100,8 +109,17 @@ def make_move(req: MoveRequest):
         raise HTTPException(400, "Illegal move")
 
     # NEW: judge the player's move BEFORE playing it
+       # judge the player's move BEFORE playing it
     with analysis_lock:
         analysis = analyse_move(analysis_engine, board, move)
+
+    # rebuild the rating belief from the whole game so far (server stays stateless)
+    prior = min(2400, max(400, req.prior_rating))
+    est = GridEstimator(prior_center=prior)
+    for h in req.history:
+        est.update(h.cpl, h.ply)
+    est.update(analysis["cpl"], analysis["ply"])
+    estimate = est.summary()
 
     board.push(move)
     last = [chess.square_name(move.from_square), chess.square_name(move.to_square)]
@@ -111,7 +129,7 @@ def make_move(req: MoveRequest):
         board.push(bm)
         last = [chess.square_name(bm.from_square), chess.square_name(bm.to_square)]
 
-    return build_state(board, last, analysis)
+        return build_state(board, last, analysis, estimate)
 
 
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
