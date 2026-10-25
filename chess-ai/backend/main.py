@@ -9,7 +9,10 @@ from pydantic import BaseModel
 
 from config import STOCKFISH_PATH
 from engine.analysis import analyse_move, position_eval
-from modeling.bayes_grid import GridEstimator
+from modeling.bayes_net import N_LEVELS, BayesNetEstimator, load_tables, make_prior
+
+TABLES = load_tables()    # probability tables measured from simulated games
+
 play_engine = None        # the weakened bot (what Riya plays against)
 analysis_engine = None    # full-strength judge (measures Riya's moves)
 play_lock = threading.Lock()
@@ -36,17 +39,16 @@ class NewGameRequest(BaseModel):
 
 
 class HistoryItem(BaseModel):
-    cpl: float
+    win_loss: float
+    win_best: float
     ply: int
 
 
 class MoveRequest(BaseModel):
     fen: str
     move: str                          # like "e2e4"
-    history: list[HistoryItem] = []    # CPL of Riya's earlier moves this game
-    prior_rating: int = 900            # the level she picked before the game
-
-
+    history: list[HistoryItem] = []    # earlier moves of this game: what the estimator needs
+    prior_level: int = 3               # the level the player chose before the game (0-9)
 
 
 def build_state(board, last_move=None, analysis=None, estimate=None):
@@ -67,7 +69,8 @@ def build_state(board, last_move=None, analysis=None, estimate=None):
         "result": board.result() if over else None,
         "last_move": last_move,
         "analysis": analysis,      # judgement of the player's move (or None)
-        "eval": ev,         "estimate": estimate,      # live rating belief (or None)               # eval of the position, white's point of view
+        "eval": ev,                # eval of the position, white's point of view
+        "estimate": estimate,      # live level belief (or None)
     }
 
 
@@ -108,17 +111,16 @@ def make_move(req: MoveRequest):
     if move not in board.legal_moves:
         raise HTTPException(400, "Illegal move")
 
-    # NEW: judge the player's move BEFORE playing it
-       # judge the player's move BEFORE playing it
+    # judge the player's move BEFORE playing it
     with analysis_lock:
         analysis = analyse_move(analysis_engine, board, move)
 
-    # rebuild the rating belief from the whole game so far (server stays stateless)
-    prior = min(2400, max(400, req.prior_rating))
-    est = GridEstimator(prior_center=prior)
+    # rebuild the level belief from the whole game so far (the server stays stateless)
+    level = min(N_LEVELS - 1, max(0, req.prior_level))
+    est = BayesNetEstimator(TABLES, prior=make_prior(level))
     for h in req.history:
-        est.update(h.cpl, h.ply)
-    est.update(analysis["cpl"], analysis["ply"])
+        est.update(h.win_loss, h.win_best, h.ply)
+    est.update(analysis["win_loss"], analysis["win_best"], analysis["ply"])
     estimate = est.summary()
 
     board.push(move)
@@ -129,7 +131,7 @@ def make_move(req: MoveRequest):
         board.push(bm)
         last = [chess.square_name(bm.from_square), chess.square_name(bm.to_square)]
 
-        return build_state(board, last, analysis, estimate)
+    return build_state(board, last, analysis, estimate)
 
 
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")

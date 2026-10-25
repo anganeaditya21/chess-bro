@@ -3,14 +3,19 @@
 Network:    Level ---> MoveQuality <--- PositionType      (PositionType is always observed)
 
 The probability tables P(MoveQuality | Level, PositionType) are MEASURED by counting moves
-in the simulated games, instead of being guessed.
+in the simulated games (see scripts/build_tables.py), instead of being guessed.
 """
+import json
+import os
+
 import numpy as np
 
 N_LEVELS = 10
 QUALITY_EDGES = [0.5, 2, 5, 10, 20]       # win-chance points lost by the move -> 6 quality bins
 N_QUALITY = len(QUALITY_EDGES) + 1
 N_PTYPE = 3                               # 0 = losing, 1 = balanced, 2 = winning
+SKIP_PLIES = 6                            # the training data starts at ply 7 (random opening not recorded)
+TABLES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tables.json")
 
 
 def quality_bin(win_loss):
@@ -41,15 +46,33 @@ def fit_tables(df, alpha=1.0):
     return counts / counts.sum(axis=2, keepdims=True)
 
 
+def load_tables(path=TABLES_PATH):
+    with open(path) as f:
+        return np.array(json.load(f)["tables"])
+
+
+def make_prior(center, sd=1.5, flat=0.10):
+    """Belief before any move: a bump around the level the player chose + 10% flat,
+    so a wrong choice can still be corrected. center=None gives a completely flat prior."""
+    if center is None:
+        return np.full(N_LEVELS, 1.0 / N_LEVELS)
+    levels = np.arange(N_LEVELS)
+    bump = np.exp(-0.5 * ((levels - center) / sd) ** 2)
+    bump /= bump.sum()
+    return (1 - flat) * bump + flat / N_LEVELS
+
+
 class BayesNetEstimator:
-    """Live estimator: call update() after each of the player's moves."""
+    """Call update() after each of the player's moves."""
 
     def __init__(self, tables, prior=None):
         self.log_tables = np.log(tables)
-        self.logp = np.log(np.full(N_LEVELS, 1.0 / N_LEVELS) if prior is None else np.asarray(prior))
+        self.logp = np.log(make_prior(None) if prior is None else np.asarray(prior))
         self.n_used = 0
 
-    def update(self, win_loss, win_best):
+    def update(self, win_loss, win_best, ply=None):
+        if ply is not None and ply <= SKIP_PLIES:       # opening moves say little about skill
+            return
         self.logp = self.logp + self.log_tables[:, ptype_bin(win_best), quality_bin(win_loss)]
         self.logp -= self.logp.max()
         self.n_used += 1
@@ -63,5 +86,8 @@ class BayesNetEstimator:
         levels = np.arange(N_LEVELS)
         mean = float(np.sum(levels * p))
         sd = float(np.sqrt(np.sum(p * (levels - mean) ** 2)))
-        return {"mean": round(mean, 2), "sd": round(sd, 2), "map": int(np.argmax(p)),
-                "moves_used": self.n_used}
+        cdf = np.cumsum(p)
+        lo = int(np.searchsorted(cdf, 0.10))
+        hi = int(min(np.searchsorted(cdf, 0.90), N_LEVELS - 1))
+        return {"mean": round(mean, 2), "sd": round(sd, 2), "lo": lo, "hi": hi,
+                "map": int(np.argmax(p)), "moves_used": self.n_used}
