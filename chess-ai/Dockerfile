@@ -11,6 +11,7 @@ COPY backend ./backend
 COPY frontend ./frontend
 COPY engine ./engine
 COPY modeling ./modeling
+COPY fuzzy ./fuzzy
 
 ENV STOCKFISH_PATH=/usr/games/stockfish
 

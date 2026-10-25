@@ -9,11 +9,13 @@ from pydantic import BaseModel
 
 from config import STOCKFISH_PATH
 from engine.analysis import analyse_move, position_eval
+from engine.humanlike import choose_move
+from fuzzy.controller import LevelController
 from modeling.bayes_net import N_LEVELS, BayesNetEstimator, load_tables, make_prior
 
 TABLES = load_tables()    # probability tables measured from simulated games
 
-play_engine = None        # the weakened bot (what Riya plays against)
+play_engine = None        # full-strength engine; the human-like chooser weakens it per level
 analysis_engine = None    # full-strength judge (measures Riya's moves)
 play_lock = threading.Lock()
 analysis_lock = threading.Lock()
@@ -23,7 +25,7 @@ analysis_lock = threading.Lock()
 async def lifespan(app):
     global play_engine, analysis_engine
     play_engine = chess.engine.SimpleEngine.popen_uci(STOCKFISH_PATH)
-    play_engine.configure({"Skill Level": 5, "Hash": 16, "Threads": 1})
+    play_engine.configure({"Hash": 16, "Threads": 1})
     analysis_engine = chess.engine.SimpleEngine.popen_uci(STOCKFISH_PATH)
     analysis_engine.configure({"Hash": 16, "Threads": 1})
     yield
@@ -36,6 +38,7 @@ app = FastAPI(lifespan=lifespan)
 
 class NewGameRequest(BaseModel):
     player_color: str = "white"
+    level: int = 3                     # the level the player chose (0-9)
 
 
 class HistoryItem(BaseModel):
@@ -49,9 +52,11 @@ class MoveRequest(BaseModel):
     move: str                          # like "e2e4"
     history: list[HistoryItem] = []    # earlier moves of this game: what the estimator needs
     prior_level: int = 3               # the level the player chose before the game (0-9)
+    bot_level: float | None = None     # the bot's current level (None = start at the chosen level)
+    since_update: int = 0              # player moves since the controller last acted
 
 
-def build_state(board, last_move=None, analysis=None, estimate=None):
+def build_state(board, last_move=None, analysis=None, estimate=None, bot=None):
     dests = {}
     for m in board.legal_moves:
         dests.setdefault(chess.square_name(m.from_square), []).append(
@@ -71,24 +76,25 @@ def build_state(board, last_move=None, analysis=None, estimate=None):
         "analysis": analysis,      # judgement of the player's move (or None)
         "eval": ev,                # eval of the position, white's point of view
         "estimate": estimate,      # live level belief (or None)
+        "bot": bot,                # the bot's level, controller counter and last decision
     }
 
 
-def bot_play(board):
+def bot_play(board, level):
     with play_lock:
-        result = play_engine.play(board, chess.engine.Limit(time=0.1))
-    return result.move
+        return choose_move(play_engine, board, level)
 
 
 @app.post("/api/new")
 def new_game(req: NewGameRequest):
     board = chess.Board()
     last = None
+    level = min(N_LEVELS - 1, max(0, req.level))
     if req.player_color == "black":      # bot is white, so it moves first
-        m = bot_play(board)
+        m = bot_play(board, level)
         board.push(m)
         last = [chess.square_name(m.from_square), chess.square_name(m.to_square)]
-    return build_state(board, last)
+    return build_state(board, last, bot={"level": float(level), "since_update": 0, "decision": None})
 
 
 @app.post("/api/move")
@@ -123,15 +129,21 @@ def make_move(req: MoveRequest):
     est.update(analysis["win_loss"], analysis["win_best"], analysis["ply"])
     estimate = est.summary()
 
+    # the fuzzy controller decides whether the bot's level changes
+    ctrl = LevelController(chosen=level, bot_level=req.bot_level, since_update=req.since_update)
+    decision = ctrl.after_player_move(estimate["mean"], estimate["sd"], estimate["moves_used"],
+                                      analysis["win_played"])
+    bot = {"level": round(ctrl.bot_level, 2), "since_update": ctrl.since_update, "decision": decision}
+
     board.push(move)
     last = [chess.square_name(move.from_square), chess.square_name(move.to_square)]
 
     if not board.is_game_over():
-        bm = bot_play(board)
+        bm = bot_play(board, ctrl.bot_level)
         board.push(bm)
         last = [chess.square_name(bm.from_square), chess.square_name(bm.to_square)]
 
-    return build_state(board, last, analysis, estimate)
+    return build_state(board, last, analysis, estimate, bot)
 
 
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
