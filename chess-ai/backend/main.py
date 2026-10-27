@@ -12,6 +12,7 @@ from engine.analysis import analyse_move, position_eval
 from engine.humanlike import choose_move
 from fuzzy.controller import LevelController
 from modeling.bayes_net import N_LEVELS, BayesNetEstimator, load_tables, make_prior
+from modeling.elo import level_to_elo
 
 TABLES = load_tables()    # probability tables measured from simulated games
 
@@ -94,7 +95,8 @@ def new_game(req: NewGameRequest):
         m = bot_play(board, level)
         board.push(m)
         last = [chess.square_name(m.from_square), chess.square_name(m.to_square)]
-    return build_state(board, last, bot={"level": float(level), "since_update": 0, "decision": None})
+    return build_state(board, last, bot={"level": float(level), "since_update": 0, "decision": None,
+                                         "elo": level_to_elo(level)})
 
 
 @app.post("/api/move")
@@ -128,12 +130,16 @@ def make_move(req: MoveRequest):
         est.update(h.win_loss, h.win_best, h.ply)
     est.update(analysis["win_loss"], analysis["win_best"], analysis["ply"])
     estimate = est.summary()
+    estimate["elo"] = level_to_elo(estimate["mean"])          # None until calibrated
+    estimate["elo_lo"] = level_to_elo(estimate["lo"])
+    estimate["elo_hi"] = level_to_elo(estimate["hi"])
 
     # the fuzzy controller decides whether the bot's level changes
     ctrl = LevelController(chosen=level, bot_level=req.bot_level, since_update=req.since_update)
     decision = ctrl.after_player_move(estimate["mean"], estimate["sd"], estimate["moves_used"],
                                       analysis["win_played"])
-    bot = {"level": round(ctrl.bot_level, 2), "since_update": ctrl.since_update, "decision": decision}
+    bot = {"level": round(ctrl.bot_level, 2), "since_update": ctrl.since_update, "decision": decision,
+           "elo": level_to_elo(ctrl.bot_level)}
 
     board.push(move)
     last = [chess.square_name(move.from_square), chess.square_name(move.to_square)]

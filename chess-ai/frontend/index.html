@@ -137,6 +137,7 @@
         </thead>
         <tbody></tbody>
     </table>
+    <div style="font-size:12px;color:#666">Elo is approximate, on an engine scale.</div>
 
     <script type="module">
         import { Chessground } from "https://cdn.jsdelivr.net/npm/chessground@9/+esm";
@@ -147,6 +148,7 @@
         let gameLevel = 3;       // Level selected before this game (0-9)
         let botLevel = 3;         // Current adaptive bot level
         let sinceUpdate = 0;      // Player moves since controller last acted
+        let botElo = null;
 
         let moveLog = [];
         window.getMoveLog = () => moveLog;
@@ -206,7 +208,7 @@
 
         function showBot(decision) {
             document.getElementById("bot").textContent =
-                `Bot level: ${botLevel.toFixed(1)} of 9`;
+                `Bot level: ${botLevel.toFixed(1)} of 9` + (botElo ? ` (≈ ${botElo} Elo)` : "");
 
             if (!decision) return;
 
@@ -238,10 +240,9 @@
                 `${a.san}: ${a.label.toUpperCase()} ` +
                 `(CPL ${a.cpl}, best was ${a.best_san})`;
 
+            const elo = e.elo ? ` ≈ ${e.elo} Elo (${e.elo_lo}-${e.elo_hi})` : "";
             document.getElementById("est").textContent =
-                `Estimated level: ${e.mean.toFixed(1)} of 9 ` +
-                `(likely range ${e.lo}-${e.hi}), ` +
-                `${e.moves_used} moves counted`;
+                `Estimated level: ${e.mean.toFixed(1)} of 9${elo}, likely range ${e.lo}-${e.hi}, ${e.moves_used} moves counted`;
 
             const row = document.createElement("tr");
 
@@ -278,6 +279,7 @@
                 });
 
                 botLevel = state.bot.level;
+                botElo = state.bot.elo;
                 sinceUpdate = state.bot.since_update;
 
                 if (state.analysis) {
@@ -319,6 +321,7 @@
             });
 
             botLevel = state.bot.level;
+            botElo = state.bot.elo;
             sinceUpdate = state.bot.since_update;
 
             showBot(null);
