@@ -37,3 +37,23 @@
 - **Files updated:**
   - `experiments/bias_check.py`
   - `docs/results.md`
+
+
+## Stage 3 - Deployment checkpoint: DONE
+- **Commands run:**
+  - `python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000` (started local server)
+  - `python scripts/http_smoke_test.py` (live HTTP smoke test for both White and Black, 3 moves each)
+- **Checklist verified:**
+  - `Dockerfile` verified: includes `COPY config.py .`, `COPY backend ./backend`, `COPY frontend ./frontend`, `COPY engine ./engine`, `COPY modeling ./modeling`, `COPY fuzzy ./fuzzy`.
+  - `requirements.txt` verified: contains exactly `python-chess`, `numpy`, `fastapi`, `uvicorn[standard]`.
+  - Live API verified: `estimate.elo` and `bot.elo` are non-null on all responses.
+- **Render Deployment Checklist:**
+  1. Verify the Render web service watches branch: `new-feature`.
+  2. Ensure root directory is set to repository root or `chess-ai` as configured in Render.
+  3. Wait for Docker build to complete successfully on Render.
+  4. Open the live deployment URL: `https://chess-bro.onrender.com`.
+  5. Select Level 3, White, and play 3 moves (`1.e4`, `2.Nf3`, `3.d4`), confirming the bot responds, move log populates, and both estimated Elo and bot Elo update.
+  6. Start a new game as Black, confirm the bot opens as White.
+- **Files updated:**
+  - `scripts/http_smoke_test.py`
+  - `docs/STATUS.md`
