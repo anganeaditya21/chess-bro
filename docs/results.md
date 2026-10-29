@@ -248,3 +248,76 @@ fuzzy_mom            15             55.7                 2.50          2.69 (n=1
 6. Safety guards were strictly maintained across all adaptive methods, resulting in zero band violations and a maximum single step of exactly 0.50 levels.
 7. `fuzzy_centroid` exhibited more direction reversals per game (1.56) than `ifelse` (0.39) and `fuzzy_mom` (0.69).
 8. In the switch experiment, `ifelse` recovered to within 1 level of the new target in 60% of games, while `fuzzy_centroid` and `fuzzy_mom` recovered in 33% of games, with recovering games taking 11.0 to 15.1 moves.
+
+---
+
+## Genetic Algorithm vs Random Search Tuning (Unit 3)
+
+### Raw Output: `python -u experiments/tune_ga.py --repeats 2 --workers 3`
+```
+============================================================
+UNIT 3: GENETIC ALGORITHM VS RANDOM SEARCH TUNING
+Repeats: 2, Workers: 3, Pop: 10, Gen: 6
+Total evals per run: 55 (12 games per eval)
+============================================================
+
+--- REPEAT 1/2 (seed=100) ---
+Starting Genetic Algorithm...
+  [GA] Evaluating Gen 0 (10 individuals)...
+  [GA] Gen 1/5 (best so far: 1.229)...
+  [GA] Gen 2/5 (best so far: 1.217)...
+  [GA] Gen 3/5 (best so far: 1.217)...
+  [GA] Gen 4/5 (best so far: 1.204)...
+  [GA] Gen 5/5 (best so far: 1.198)...
+GA finished in 690.1s. Best fitness: 1.189
+  Best genes: {'band': 1.0, 'max_step': 0.844, 'every': 4, 'min_moves': 5, 'prior_sd': 1.096, 'decided_weight': 0.8}
+Starting Random Search...
+Random Search finished in 705.1s. Best fitness: 0.965
+  Best genes: {'band': 2.243, 'max_step': 0.868, 'every': 2, 'min_moves': 5, 'prior_sd': 1.873, 'decided_weight': 0.931}
+
+--- REPEAT 2/2 (seed=177) ---
+Starting Genetic Algorithm...
+  [GA] Evaluating Gen 0 (10 individuals)...
+  [GA] Gen 1/5 (best so far: 1.047)...
+  [GA] Gen 2/5 (best so far: 1.047)...
+  [GA] Gen 3/5 (best so far: 1.047)...
+  [GA] Gen 4/5 (best so far: 1.047)...
+  [GA] Gen 5/5 (best so far: 1.038)...
+GA finished in 680.0s. Best fitness: 1.038
+  Best genes: {'band': 2.393, 'max_step': 0.328, 'every': 6, 'min_moves': 8, 'prior_sd': 2.598, 'decided_weight': 0.843}
+Starting Random Search...
+Random Search finished in 676.4s. Best fitness: 0.945
+  Best genes: {'band': 2.094, 'max_step': 0.32, 'every': 3, 'min_moves': 6, 'prior_sd': 2.989, 'decided_weight': 0.961}
+
+Saved evaluation logs to experiments/results/ga_log.csv
+Saved convergence plot to C:\Users\Vishesh\Downloads\chess-bro-new-feature\chess-bro-new-feature\chess-ai\docs\ga_convergence.png
+
+Overall Best GA Genes: {'band': 2.393, 'max_step': 0.328, 'every': 6, 'min_moves': 8, 'prior_sd': 2.598, 'decided_weight': 0.843}
+Overall Best Random Search Genes: {'band': 2.094, 'max_step': 0.32, 'every': 3, 'min_moves': 6, 'prior_sd': 2.989, 'decided_weight': 0.961}
+
+Evaluating 60 held-out games per setting (Defaults vs Best-GA vs Best-Random)...
+
+================================================================================
+HELD-OUT EVALUATION (60 games per setting, seed=999)
+================================================================================
+Setting         Tracking Error (mean [95% CI])   |Score - 0.5|            Smoothness              
+-----------------------------------------------------------------------------------------------
+Defaults        0.96 [0.74, 1.19]               0.39 [0.34, 0.44]        0.055 [0.051, 0.060]
+Best GA         0.96 [0.79, 1.16]               0.37 [0.31, 0.42]        0.032 [0.030, 0.034]
+Best Random     0.84 [0.67, 1.06]               0.40 [0.34, 0.45]        0.051 [0.046, 0.054]
+
+Difference vs Defaults (Best GA - Defaults):
+  Tracking error diff: +0.01 [-0.27, +0.30]
+  |Score - 0.5| diff:  -0.03 [-0.10, +0.05]
+
+Decision on default hyperparameters:
+  KEEP DEFAULTS: Best GA difference CI [-0.27, +0.30] contains 0.
+  Action: Retain current defaults in code as instructed.
+
+Stage 4 completed in 2944s.
+Done.
+```
+
+### Defaults Decision
+The 95% bootstrap confidence interval of the tracking error difference between Best GA and the codebase defaults is `[-0.27, +0.30]`, which clearly contains 0. In accordance with the decision rule (Step 7: "ONLY change the defaults in the code if best-GA beats the defaults on the held-out set with a confidence interval of the difference that excludes 0"), the original defaults (`band=2.0`, `max_step=0.5`, `every=3`, `min_moves=4`, `prior_sd=1.5`, `decided_weight=0.25`) are retained without modification.
+

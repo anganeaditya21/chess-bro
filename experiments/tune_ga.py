@@ -439,6 +439,7 @@ def main():
             print("  Action: Retain current defaults in code as instructed.")
 
     print(f"\nStage 4 completed in {time.time() - t_start:.0f}s.")
+    print("Done.")
 
 
 if __name__ == "__main__":
