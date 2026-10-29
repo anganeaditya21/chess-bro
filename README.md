@@ -179,7 +179,7 @@ The project includes a production-ready `Dockerfile` based on `python:3.11-slim`
 
 - **Engine Elo Scale:** Levels are mapped to Stockfish's UCI_Elo scale where anchor matches ran at short time limits (0.1s/move), likely overstating human-equivalent ratings.
 - **Simulated Humans:** Closed-loop evaluation used the bot's own human-like engine at varying depths/temperatures; performance with real human players will exhibit greater variance.
-- **Non-Linear Elo Spacing:** The level ladder is non-linear (approx. 120–190 Elo per level at low levels, up to ~350 Elo per level at high levels).
+- **Non-Linear Elo Spacing:** The level ladder is uneven: from level 0 to 9 the steps are 260, 40, 190, 160, 110, 340, 290, 250 and 320 Elo, and levels 1 and 2 (40 apart) are within the error bars (about ±60).
 - **Estimator Convergence Lag:** The Bayesian estimator has an MAE of ~1.3 levels at move 20; early moves are inherently noisy.
 - **Beginner Floor:** Level 0 (depth 1, $T=300$) may still play tactical captures that challenge absolute beginners.
 - **Client-Side Bot Level State:** The browser client transmits `bot_level` in requests to remain stateless, allowing deliberate client-side tampering.

@@ -1,0 +1,1 @@
+{"level_points": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "elo": [1030, 1290, 1330, 1520, 1680, 1790, 2130, 2420, 2670, 2990], "se": [88, 62, 59, 56, 58, 61, 68, 69, 72, 91], "n_games": 592, "anchors": [1320, 1700, 2100, 2500, 2900], "note": "Elo on Stockfish's UCI_Elo scale; anchors played at short time per move"}

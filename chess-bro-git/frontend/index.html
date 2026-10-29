@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="en">
+<<<<<<< HEAD
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#050608">
+<title>Chess Bro | Chess that learns how you play</title>
+<!-- Same Chessground stylesheets as the current frontend; board theming is overridden later in styles.css -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9/assets/chessground.base.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9/assets/chessground.brown.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9/assets/chessground.cburnett.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-view="landing">
+<div class="backdrop" aria-hidden="true"><i></i><i></i></div>
+
+<header class="nav glass" id="top">
+  <a class="brand" href="#top" data-go="landing" aria-label="Chess Bro, home">
+    <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="currentColor" opacity=".35"/><path d="M9 18V8h6" fill="none" stroke="var(--ice)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    Chess Bro
+  </a>
+  <nav class="nav-links" aria-label="Primary">
+    <a href="#how" data-views="landing">How it adapts</a>
+    <button type="button" class="btn" data-open-setup data-views="game" hidden>New game</button>
+    <button type="button" class="btn primary" data-open-setup data-views="landing">Play</button>
+  </nav>
+</header>
+
+<!-- LANDING -->
+<div id="view-landing">
+  <section class="hero" aria-labelledby="hero-title">
+    <h1 id="hero-title" data-in style="--i:0" data-focus>Chess that learns how you play.</h1>
+    <p class="lead" data-in style="--i:1">Chess Bro studies every move you make and quietly adjusts its strength, so each game stays close from the first move to the last.</p>
+    <div class="cta" data-in style="--i:2">
+      <button type="button" class="btn primary lg" data-open-setup>Play a game</button>
+      <a class="btn lg" href="#how">See how it adapts</a>
+    </div>
+    <div class="hero-stage" aria-hidden="true">
+      <div class="hero-board">
+        <!-- a knight's route: three L-shaped moves across the board -->
+        <svg viewBox="0 0 8 8" preserveAspectRatio="none">
+          <path class="kpath soft" pathLength="1" stroke-width=".3" d="M1.5 6.5V4.5H4.5V3.5H5.5V1.5"/>
+          <path class="kpath" pathLength="1" stroke-width=".09" d="M1.5 6.5V4.5H4.5V3.5H5.5V1.5"/>
+          <circle class="kdot" style="animation-delay:.9s" cx="1.5" cy="6.5" r=".16"/>
+          <circle class="kdot" style="animation-delay:1.7s" cx="2.5" cy="4.5" r=".14"/>
+          <circle class="kdot" style="animation-delay:2.4s" cx="4.5" cy="3.5" r=".14"/>
+          <circle class="kdot" style="animation-delay:3.3s" cx="5.5" cy="1.5" r=".22"/>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="how" id="how" aria-labelledby="how-title">
+    <h2 id="how-title" class="reveal">It reads every move, then adjusts.</h2>
+    <div class="how-panel glass reveal">
+      <div><h3>Every move is judged</h3><p>Stockfish compares your move with the best one and measures what it cost you.</p></div>
+      <div><h3>Your level is estimated</h3><p>A Bayesian model turns those results into a level from 0 to 9, with a likely range.</p></div>
+      <div><h3>The bot adjusts</h3><p>A fuzzy controller moves the bot's strength toward yours in small, guarded steps.</p></div>
+    </div>
+    <p class="fine reveal">Elo figures are approximate and use an engine scale.</p>
+  </section>
+</div>
+
+<!-- GAME: mount points keep the original element ids so the existing game script drops in unchanged -->
+<main id="view-game" class="game" hidden>
+  <section class="stage" aria-label="Chessboard">
+    <div class="seat glass">
+      <span class="dot" aria-hidden="true"></span>
+      <div><b>Chess Bro</b><br>
+        <small id="bot" class="bot-level-badge">Bot level: -</small></div>
+    </div>
+    <div class="cg-wrap"><div id="board"></div></div>
+    <div id="evalbar" class="spectator-hidden" role="img" aria-label="White win chance"><div id="evalfill"></div></div>
+    <div id="last" class="spectator-hidden"></div>
+    <div class="seat glass">
+      <span class="dot" style="background:var(--text-3)" aria-hidden="true"></span>
+      <div><b>You</b><br>
+        <small id="est" class="spectator-hidden">Estimated level: (play a few moves)</small></div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="panel glass">
+      <div id="status" role="status" aria-live="polite" data-focus>Press Play to start</div>
+      <div id="why" class="readout spectator-hidden"></div>
+      <div class="row">
+        <button type="button" class="btn" data-open-setup>New game</button>
+        <button type="button" class="btn" id="btnReview" onclick="toggleReview()" style="display:none">Review game</button>
+      </div>
+      <div class="row">
+        <label class="switch"><input type="checkbox" id="spectatorCheck"> Spectator view</label>
+      </div>
+    </div>
+    <div class="panel glass">
+      <div class="table-wrap">
+        <table id="log">
+          <thead><tr><th>#</th><th>Move</th><th>Best</th><th>CPL</th><th>Label</th><th>Est.</th><th>Bot</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="readout">Elo is approximate, on an engine scale.</p>
+    </div>
+  </aside>
+
+  <!-- REVIEW: ids preserved; shown/hidden by the existing script via style.display -->
+  <section id="review-view" class="panel glass" style="display:none">
+    <h3>Game review</h3>
+    <div id="key-moments-box" style="display:none"><p class="readout">Key moments (highest win-chance loss)</p><div id="key-moments" class="row"></div></div>
+    <div style="width:100%;height:120px"><svg id="eval-svg" width="100%" height="100%" viewBox="0 0 460 120" preserveAspectRatio="none" style="display:block" role="img" aria-label="White win chance over time"></svg></div>
+    <div class="cg-wrap"><div id="review-board"></div></div>
+    <div class="review-nav-bar">
+      <button type="button" class="btn" id="btnPrevMove" onclick="prevReviewMove()">&larr; Previous</button>
+      <span id="review-move-counter"></span>
+      <button type="button" class="btn" id="btnNextMove" onclick="nextReviewMove()">Next &rarr;</button>
+    </div>
+    <div id="review-sentence" class="glass"></div>
+    <div id="review-moves-scroll"></div>
+    <div style="width:100%"><p class="readout">Bot adaptation history</p><ul id="bot-adaptation-list"></ul></div>
+  </section>
+</main>
+
+<!-- NEW GAME SHEET -->
+<dialog id="setup" aria-labelledby="setup-title">
+  <div class="sheet glass">
+    <form id="setupForm">
+      <h2 id="setup-title">New game</h2>
+      <fieldset>
+        <legend>Play as</legend>
+        <div class="colors">
+          <label><input type="radio" name="color" value="white" checked><span>White</span></label>
+          <label><input type="radio" name="color" value="black"><span>Black</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Starting level</legend>
+        <div class="level-head"><output id="levelOut" for="level">3 of 9</output></div>
+        <input type="range" id="level" min="0" max="9" step="1" value="3" aria-label="Starting level, 0 easiest to 9 hardest">
+        <div class="ends"><span>0 easiest</span><span>9 hardest</span></div>
+        <p class="hint">The bot starts here and adapts as you play.</p>
+      </fieldset>
+      <div class="actions">
+        <button type="button" class="btn" id="setupCancel">Cancel</button>
+        <button type="submit" class="btn primary">Start game</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<div id="notice" class="glass" role="alert" hidden>
+  <span id="noticeText"></span>
+  <button type="button" class="btn" id="noticeClose">Dismiss</button>
+</div>
+
+<script src="shell.js"></script>
+<script type="module">
+=======
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Adaptive Chess Bot</title>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9/assets/chessground.base.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9/assets/chessground.brown.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9/assets/chessground.cburnett.css">
+
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 16px;
+            background: #f4f1ea;
+            color: #222;
+        }
+
+        .container {
+            width: min(92vw, 480px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .cg-wrap {
+            width: min(92vw, 480px);
+            height: min(92vw, 480px);
+            position: relative;
+        }
+
+        #evalbar {
+            width: 100%;
+            height: 14px;
+            background: #333;
+            border-radius: 7px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        #evalfill {
+            height: 100%;
+            width: 50%;
+            background: #f5f5f5;
+            transition: width 0.4s;
+        }
+
+        #last {
+            margin: 8px 0;
+            min-height: 22px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        #status {
+            margin: 12px 0 6px 0;
+            font-size: 18px;
+            font-weight: 500;
+            min-height: 24px;
+            text-align: center;
+        }
+
+        .spectator-hidden {
+            display: none !important;
+        }
+
+        .controls-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin: 8px 0;
+        }
+
+        button {
+            padding: 8px 14px;
+            margin: 4px;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            border-radius: 6px;
+            border: 1px solid #aaa;
+            background: #fff;
+            transition: background 0.15s;
+        }
+
+        button:hover {
+            background: #e9e9e9;
+        }
+
+        button.primary {
+            background: #2e7d32;
+            color: #fff;
+            border-color: #1b5e20;
+        }
+
+        button.primary:hover {
+            background: #1b5e20;
+        }
+
+        button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        #log {
+            width: 100%;
+            font-size: 13px;
+            border-collapse: collapse;
+            margin-top: 12px;
+            background: #fff;
+            border-radius: 4px;
+            overflow: hidden;
+            border: 1px solid #ddd;
+        }
+
+        #log td,
+        #log th {
+            border-bottom: 1px solid #eee;
+            padding: 5px 8px;
+            text-align: left;
+        }
+
+        #log th {
+            background: #eae6dd;
+            font-weight: 600;
+        }
+
+        /* Review Section Styles */
+        #review-view {
+            width: 100%;
+            margin-top: 24px;
+            padding-top: 16px;
+            border-top: 2px solid #ccc;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .review-nav-bar {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 10px 0;
+        }
+
+        #review-sentence {
+            width: 100%;
+            font-size: 14px;
+            font-weight: 600;
+            min-height: 44px;
+            text-align: center;
+            padding: 8px 12px;
+            box-sizing: border-box;
+            background: #fff;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .move-label {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .label-best { background: #e8f5e9; color: #2e7d32; }
+        .label-good { background: #e3f2fd; color: #1565c0; }
+        .label-inaccuracy { background: #fff8e1; color: #f57f17; }
+        .label-mistake { background: #fbe9e7; color: #d84315; }
+        .label-blunder { background: #ffebee; color: #c62828; }
+        .label-decided { background: #f5f5f5; color: #616161; font-weight: normal; }
+
+        .key-moment-btn {
+            padding: 4px 10px;
+            font-size: 12px;
+            margin: 2px 4px;
+            background: #fff3e0;
+            border: 1px solid #ffb74d;
+            border-radius: 12px;
+            cursor: pointer;
+        }
+
+        .key-moment-btn:hover {
+            background: #ffe0b2;
+        }
+
+        #review-moves-scroll {
+            width: 100%;
+            max-height: 180px;
+            overflow-y: auto;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            background: #fff;
+            margin: 10px 0;
+        }
+
+        .review-move-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 10px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .review-move-row:hover {
+            background: #f5f5f5;
+        }
+
+        .review-move-row.active {
+            background: #e8f0fe;
+            font-weight: 600;
+        }
+
+        .section-box {
+            width: 100%;
+            background: #fff;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            padding: 10px 12px;
+            box-sizing: border-box;
+            margin: 8px 0;
+        }
+
+        .section-box h4 {
+            margin: 0 0 8px 0;
+            font-size: 14px;
+            color: #444;
+        }
+
+        #bot-adaptation-list {
+            margin: 0;
+            padding-left: 18px;
+            font-size: 13px;
+            color: #333;
+        }
+
+        #bot-adaptation-list li {
+            margin-bottom: 4px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h2>Adaptive Chess Bot</h2>
+
+        <!-- Spectator View toggle (OFF by default) -->
+        <div style="margin: 4px 0 10px 0; display: flex; align-items: center; gap: 8px;">
+            <label style="cursor: pointer; font-weight: 500; font-size: 15px; user-select: none;">
+                <input type="checkbox" id="spectatorCheck" style="cursor: pointer; width: 16px; height: 16px;">
+                Spectator view
+            </label>
+        </div>
+
+        <div class="cg-wrap">
+            <div id="evalbar" class="spectator-hidden">
+                <div id="evalfill"></div>
+            </div>
+
+            <div id="last" class="spectator-hidden"></div>
+            <div id="board" style="width:100%;height:100%"></div>
+        </div>
+
+        <div id="status">Press a button to start</div>
+
+        <!-- Starting rating selection -->
+        <div class="controls-row">
+            <span>Starting level:</span>
+            <select id="level">
+                <option value="0">0 (easiest)</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3" selected>3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+                <option value="7">7</option>
+                <option value="8">8</option>
+                <option value="9">9 (hardest)</option>
+            </select>
+        </div>
+
+        <!-- Estimated rating display (Spectator only) -->
+        <div id="est" class="spectator-hidden" style="font-weight:bold;margin:6px 0;text-align:center;">
+            Estimated level: (play a few moves)
+        </div>
+
+        <!-- Adaptive bot level and controller explanation (Spectator only) -->
+        <div id="bot" class="spectator-hidden" style="font-weight:bold;margin:4px 0;text-align:center;">
+            Bot level: -
+        </div>
+        <div id="why" class="spectator-hidden" style="margin:4px 0 10px 0;font-size:14px;min-height:20px;text-align:center;color:#444;"></div>
+
+        <div class="controls-row">
+            <button onclick="newGame('white')">New game as White</button>
+            <button onclick="newGame('black')">New game as Black</button>
+            <button id="btnReview" onclick="toggleReview()" style="display:none;">Review game</button>
+        </div>
+
+        <!-- Move history table -->
+        <table id="log">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Move</th>
+                    <th>Best</th>
+                    <th>CPL</th>
+                    <th>Label</th>
+                    <th>Est.</th>
+                    <th>Bot</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+        <div style="font-size:12px;color:#666;margin-top:4px">Elo is approximate, on an engine scale.</div>
+
+        <!-- REVIEW VIEW -->
+        <div id="review-view" style="display:none;">
+            <h3>Game Review</h3>
+
+            <!-- Key Moments jump buttons -->
+            <div class="section-box" id="key-moments-box" style="display:none;">
+                <h4>Key Moments (Highest Win-Chance Loss)</h4>
+                <div id="key-moments" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+            </div>
+
+            <!-- SVG Win Chance Chart -->
+            <div class="section-box">
+                <h4>White Win Chance Over Time</h4>
+                <div style="width:100%; height:120px; background:#fafafa; border:1px solid #ddd; border-radius:4px; overflow:hidden; position:relative;">
+                    <svg id="eval-svg" width="100%" height="100%" viewBox="0 0 460 120" preserveAspectRatio="none" style="cursor:pointer; display:block;"></svg>
+                </div>
+                <div style="font-size:11px; color:#777; margin-top:4px; display:flex; justify-content:space-between;">
+                    <span>Start</span>
+                    <span>Click any point to jump to that move</span>
+                    <span>End</span>
+                </div>
+            </div>
+
+            <!-- Review Chessboard -->
+            <div class="cg-wrap">
+                <div id="review-board" style="width:100%;height:100%"></div>
+            </div>
+
+            <!-- Prev / Next navigation -->
+            <div class="review-nav-bar">
+                <button id="btnPrevMove" onclick="prevReviewMove()">&larr; Previous</button>
+                <span id="review-move-counter" style="font-weight:600; font-size:14px;"></span>
+                <button id="btnNextMove" onclick="nextReviewMove()">Next &rarr;</button>
+            </div>
+
+            <!-- Template Sentence Explanation -->
+            <div id="review-sentence"></div>
+
+            <!-- Clickable list of player moves -->
+            <div class="section-box" style="padding:0; overflow:hidden;">
+                <div style="padding:8px 12px; background:#eae6dd; font-weight:600; font-size:13px; border-bottom:1px solid #ddd;">
+                    Player Moves
+                </div>
+                <div id="review-moves-scroll">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <!-- Bot Adaptation History -->
+            <div class="section-box">
+                <h4>Bot Adaptation History</h4>
+                <ul id="bot-adaptation-list"></ul>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+>>>>>>> origin/chachi
+        import { Chessground } from "https://cdn.jsdelivr.net/npm/chessground@9/+esm";
+
+        let playerColor = "white";
+        let currentFen = null;
+
+        let gameLevel = 3;       // Level selected before this game (0-9)
+        let botLevel = 3;         // Current adaptive bot level
+        let sinceUpdate = 0;      // Player moves since controller last acted
+        let botElo = null;
+
+        // Data Capture
+        let moveLog = [];
+        let evalHistory = [];     // { ply, win_white }
+        let botLog = [];          // { move_num, decision }
+        window.getMoveLog = () => moveLog;
+        window.getEvalHistory = () => evalHistory;
+        window.getBotLog = () => botLog;
+
+        let reviewIndex = 0;
+        let isReviewOpen = false;
+
+        // Spectator view toggle
+        const spectatorCheck = document.getElementById("spectatorCheck");
+        spectatorCheck.addEventListener("change", updateSpectatorVisibility);
+
+        function updateSpectatorVisibility() {
+            const isSpectator = spectatorCheck.checked;
+            const elements = [
+                document.getElementById("evalbar"),
+                document.getElementById("est"),
+<<<<<<< HEAD
+=======
+                document.getElementById("bot"),
+>>>>>>> origin/chachi
+                document.getElementById("why"),
+                document.getElementById("last"),
+            ];
+            for (const el of elements) {
+                if (el) {
+                    if (isSpectator) {
+                        el.classList.remove("spectator-hidden");
+                    } else {
+                        el.classList.add("spectator-hidden");
+                    }
+                }
+            }
+        }
+
+        // Live Chessboard
+        const cg = Chessground(document.getElementById("board"), {
+            movable: { free: false },
+            draggable: { showGhost: true },
+        });
+
+        // Review Chessboard with custom brushes for green and orange arrows
+        const cgReview = Chessground(document.getElementById("review-board"), {
+            movable: { free: false },
+            draggable: { enabled: false },
+            drawable: {
+                enabled: true,
+                brushes: {
+                    green: { key: "g", color: "#2e7d32", opacity: 0.85, lineWidth: 10 },
+                    orange: { key: "o", color: "#e65100", opacity: 0.85, lineWidth: 10 },
+                },
+            },
+        });
+
+        async function api(path, body) {
+            const r = await fetch(path, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+            });
+
+            if (!r.ok) throw new Error(await r.text());
+            return r.json();
+        }
+
+        function render(state) {
+            currentFen = state.fen;
+
+            const myTurn = state.turn === playerColor && !state.game_over;
+
+            cg.set({
+                fen: state.fen,
+                orientation: playerColor,
+                turnColor: state.turn,
+                check: state.check,
+                lastMove: state.last_move,
+
+                movable: {
+                    free: false,
+                    color: myTurn ? playerColor : undefined,
+                    dests: myTurn
+                        ? new Map(Object.entries(state.dests))
+                        : new Map(),
+                    events: { after: onUserMove },
+                },
+            });
+
+            const s = document.getElementById("status");
+
+            if (state.game_over) {
+                s.textContent = "Game over: " + state.result;
+                // Highlight Review game button when game ends
+                const btnReview = document.getElementById("btnReview");
+                if (btnReview && moveLog.length > 0) {
+                    btnReview.style.display = "inline-block";
+                    btnReview.classList.add("primary");
+                }
+            } else {
+                s.textContent = myTurn ? "Your move" : "Bot is thinking...";
+            }
+
+            document.getElementById("evalfill").style.width =
+                state.eval.win_white + "%";
+        }
+
+<<<<<<< HEAD
+        let lastShownBotLevel = null;
+
+        function showBot(decision) {
+            const botBadge = document.getElementById("bot");
+            const displayedLevel = botLevel.toFixed(1);
+            botBadge.textContent =
+                `Bot level: ${displayedLevel} of 9` + (botElo ? ` (≈ ${botElo} Elo)` : "");
+
+            if (lastShownBotLevel !== null && lastShownBotLevel !== displayedLevel) {
+                botBadge.classList.remove("level-changed");
+                void botBadge.offsetWidth;
+                botBadge.classList.add("level-changed");
+                window.setTimeout(() => botBadge.classList.remove("level-changed"), 700);
+            }
+            lastShownBotLevel = displayedLevel;
+=======
+        function showBot(decision) {
+            document.getElementById("bot").textContent =
+                `Bot level: ${botLevel.toFixed(1)} of 9` + (botElo ? ` (≈ ${botElo} Elo)` : "");
+>>>>>>> origin/chachi
+
+            if (!decision) return;
+
+            const change = decision.new - decision.old;
+
+            const dir =
+                change > 0.001
+                    ? "up"
+                    : change < -0.001
+                        ? "down"
+                        : "unchanged";
+
+            let text =
+                `Bot level ${dir} (${decision.old.toFixed(1)} -> ${decision.new.toFixed(1)}). ` +
+                `Main reason: ${decision.fired[0][0]}`;
+
+            if (Math.abs(decision.raw) > Math.abs(change) + 0.001) {
+                text += " [limited by a safety guard]";
+            }
+
+            document.getElementById("why").textContent = text;
+        }
+
+        function showAnalysis(a, e) {
+            document.getElementById("last").textContent =
+                `${a.san}: ${a.label.toUpperCase()} (CPL ${a.cpl}, best was ${a.best_san})`;
+
+            const elo = e.elo ? ` ≈ ${e.elo} Elo (${e.elo_lo}-${e.elo_hi})` : "";
+            document.getElementById("est").textContent =
+                `Estimated level: ${e.mean.toFixed(1)} of 9${elo}, likely range ${e.lo}-${e.hi}, ${e.moves_used} moves counted`;
+
+            const row = document.createElement("tr");
+            row.innerHTML =
+                `<td>${moveLog.length}</td>` +
+                `<td>${a.san}</td>` +
+                `<td>${a.best_san}</td>` +
+                `<td>${a.cpl}</td>` +
+                `<td>${a.label}</td>` +
+                `<td>${e.mean.toFixed(1)}</td>` +
+                `<td>${botLevel.toFixed(1)}</td>`;
+
+            document.querySelector("#log tbody").appendChild(row);
+        }
+
+        async function onUserMove(orig, dest) {
+            document.getElementById("status").textContent = "Analysing and thinking...";
+
+            try {
+                const state = await api("/api/move", {
+                    fen: currentFen,
+                    move: orig + dest,
+
+                    history: moveLog.map(a => ({
+                        win_loss: a.win_loss,
+                        win_best: a.win_best,
+                        ply: a.ply,
+                    })),
+
+                    prior_level: gameLevel,
+                    bot_level: botLevel,
+                    since_update: sinceUpdate,
+                });
+
+                botLevel = state.bot.level;
+                botElo = state.bot.elo;
+                sinceUpdate = state.bot.since_update;
+
+                if (state.analysis) {
+                    state.analysis.est = state.estimate.mean;
+                    state.analysis.bot = botLevel;
+
+                    moveLog.push(state.analysis);
+                    showAnalysis(state.analysis, state.estimate);
+
+                    // Allow review button mid-game once moves exist
+                    document.getElementById("btnReview").style.display = "inline-block";
+                }
+
+                // Data capture
+                evalHistory.push({
+                    ply: state.analysis ? state.analysis.ply : evalHistory.length,
+                    win_white: state.eval.win_white,
+                });
+
+                if (state.bot.decision) {
+                    botLog.push({
+                        move_num: moveLog.length,
+                        decision: state.bot.decision,
+                    });
+                }
+
+                showBot(state.bot.decision);
+                render(state);
+
+                // Update review if open
+                if (isReviewOpen) {
+                    renderReview();
+                }
+
+            } catch (e) {
+                document.getElementById("status").textContent = "Error: " + e.message;
+            }
+        }
+
+        window.newGame = async (color) => {
+            playerColor = color;
+            gameLevel = Number(document.getElementById("level").value);
+
+            moveLog = [];
+            evalHistory = [];
+            botLog = [];
+
+            document.querySelector("#log tbody").innerHTML = "";
+            document.getElementById("last").textContent = "";
+            document.getElementById("why").textContent = "";
+            document.getElementById("btnReview").style.display = "none";
+            document.getElementById("btnReview").classList.remove("primary");
+            document.getElementById("review-view").style.display = "none";
+            isReviewOpen = false;
+
+            document.getElementById("est").textContent = "Estimated level: (play a few moves)";
+
+            const state = await api("/api/new", {
+                player_color: color,
+                level: gameLevel,
+            });
+
+            botLevel = state.bot.level;
+            botElo = state.bot.elo;
+            sinceUpdate = state.bot.since_update;
+
+            evalHistory.push({
+                ply: 0,
+                win_white: state.eval.win_white,
+            });
+
+            showBot(null);
+            render(state);
+            updateSpectatorVisibility();
+        };
+
+        /* ================= REVIEW SCREEN LOGIC ================= */
+
+        window.toggleReview = () => {
+            if (moveLog.length === 0) return;
+            const panel = document.getElementById("review-view");
+            if (panel.style.display === "none" || !isReviewOpen) {
+                panel.style.display = "flex";
+                isReviewOpen = true;
+                reviewIndex = moveLog.length - 1;
+                renderReview();
+                panel.scrollIntoView({ behavior: "smooth" });
+            } else {
+                panel.style.display = "none";
+                isReviewOpen = false;
+            }
+        };
+
+        window.prevReviewMove = () => {
+            if (reviewIndex > 0) {
+                reviewIndex--;
+                showReviewMove(reviewIndex);
+            }
+        };
+
+        window.nextReviewMove = () => {
+            if (reviewIndex < moveLog.length - 1) {
+                reviewIndex++;
+                showReviewMove(reviewIndex);
+            }
+        };
+
+        window.showReviewMove = (idx) => {
+            if (idx < 0 || idx >= moveLog.length) return;
+            reviewIndex = idx;
+            const m = moveLog[idx];
+
+            // 1. Board orientation and fen_before
+            cgReview.set({
+                fen: m.fen_before,
+                orientation: playerColor,
+                turnColor: m.color,
+            });
+
+            // 2. Arrows via setAutoShapes
+            const shapes = [];
+            // Green arrow for best_move
+            if (m.best_move && m.best_move.length >= 4) {
+                shapes.push({
+                    orig: m.best_move.slice(0, 2),
+                    dest: m.best_move.slice(2, 4),
+                    brush: "green",
+                });
+            }
+            // Orange arrow for played move when it differs
+            if (m.move && m.move.length >= 4 && m.move !== m.best_move) {
+                shapes.push({
+                    orig: m.move.slice(0, 2),
+                    dest: m.move.slice(2, 4),
+                    brush: "orange",
+                });
+            }
+            cgReview.setAutoShapes(shapes);
+
+            // 3. Navigation buttons & counter
+            document.getElementById("btnPrevMove").disabled = (idx === 0);
+            document.getElementById("btnNextMove").disabled = (idx === moveLog.length - 1);
+            document.getElementById("review-move-counter").textContent =
+                `Move ${idx + 1} of ${moveLog.length} (Ply ${m.ply})`;
+
+            // 4. Template sentence per move
+            const sentenceEl = document.getElementById("review-sentence");
+            if (m.move === m.best_move) {
+                sentenceEl.innerHTML = `<span style="color:#2e7d32">Best move!</span> You played <b>${m.san}</b>.`;
+            } else {
+                sentenceEl.innerHTML =
+                    `You played <b>${m.san}</b>. The best move was <b>${m.best_san}</b>. ` +
+                    `You gave up <b>${m.win_loss.toFixed(1)}</b> win-chance points.`;
+            }
+
+            // 5. Highlight active item in scrollable list
+            const rows = document.querySelectorAll(".review-move-row");
+            rows.forEach((r, i) => {
+                if (i === idx) {
+                    r.classList.add("active");
+                    r.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                } else {
+                    r.classList.remove("active");
+                }
+            });
+
+            // 6. Redraw chart marker
+            renderEvalChart();
+        };
+
+        function renderReview() {
+            renderKeyMoments();
+            renderEvalChart();
+            renderReviewMoveList();
+            renderBotAdaptations();
+            showReviewMove(reviewIndex);
+        }
+
+        function renderKeyMoments() {
+            const box = document.getElementById("key-moments-box");
+            const container = document.getElementById("key-moments");
+            container.innerHTML = "";
+
+            // 3 largest win_loss player moves outside decided positions (10 <= win_best <= 90)
+            const candidates = moveLog
+                .map((m, idx) => ({ m, idx }))
+                .filter(item => item.m.win_best >= 10 && item.m.win_best <= 90);
+
+            candidates.sort((a, b) => b.m.win_loss - a.m.win_loss);
+            const top3 = candidates.slice(0, 3);
+
+            if (top3.length === 0) {
+                box.style.display = "none";
+                return;
+            }
+
+            box.style.display = "block";
+            top3.forEach(item => {
+                const btn = document.createElement("button");
+                btn.className = "key-moment-btn";
+                btn.innerHTML = `Move ${item.idx + 1} (${item.m.san}): -${item.m.win_loss.toFixed(1)}%`;
+                btn.onclick = () => showReviewMove(item.idx);
+                container.appendChild(btn);
+            });
+        }
+
+        function renderReviewMoveList() {
+            const list = document.getElementById("review-moves-scroll");
+            list.innerHTML = "";
+
+            moveLog.forEach((m, idx) => {
+                const isDecided = (m.win_best < 10 || m.win_best > 90);
+                let labelClass = "label-" + m.label;
+                let labelText = m.label;
+
+                if (isDecided) {
+                    labelText += " (position already decided)";
+                    labelClass = "label-decided";
+                }
+
+                const row = document.createElement("div");
+                row.className = "review-move-row";
+                row.innerHTML =
+                    `<span><b>${idx + 1}.</b> ${m.san} ` +
+                    (m.move !== m.best_move ? `<span style="color:#777;font-size:11px;">(best: ${m.best_san})</span>` : "") +
+                    `</span>` +
+                    `<span class="move-label ${labelClass}">${labelText}</span>`;
+
+                row.onclick = () => showReviewMove(idx);
+                list.appendChild(row);
+            });
+        }
+
+        function renderEvalChart() {
+            const svg = document.getElementById("eval-svg");
+            svg.innerHTML = "";
+            if (evalHistory.length === 0) return;
+
+            const W = 460;
+            const H = 120;
+            const midY = 60;
+
+            // Background midline at 50%
+            const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+            line.setAttribute("x1", "0");
+            line.setAttribute("y1", midY);
+            line.setAttribute("x2", W);
+            line.setAttribute("y2", midY);
+            line.setAttribute("stroke", "#bbb");
+            line.setAttribute("stroke-dasharray", "4,4");
+            svg.appendChild(line);
+
+            // Midline label
+            const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            text.setAttribute("x", "4");
+            text.setAttribute("y", midY - 4);
+            text.setAttribute("fill", "#888");
+            text.setAttribute("font-size", "10");
+            text.textContent = "50%";
+            svg.appendChild(text);
+
+            // Compute coordinates
+            const n = evalHistory.length;
+            const points = evalHistory.map((item, i) => {
+                const x = n > 1 ? (i / (n - 1)) * (W - 20) + 10 : W / 2;
+                const win = Math.max(0, Math.min(100, item.win_white));
+                const y = H - (win / 100) * H;
+                return { x, y, ply: item.ply, win_white: win, historyIdx: i };
+            });
+
+            // Polyline
+            const polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+            polyline.setAttribute("fill", "none");
+            polyline.setAttribute("stroke", "#1976d2");
+            polyline.setAttribute("stroke-width", "2.5");
+            polyline.setAttribute("points", points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "));
+            svg.appendChild(polyline);
+
+            // Interactive dots corresponding to player moves
+            points.forEach((p, i) => {
+                // Point index 0 is initial eval; player moves start at index 1
+                const playerMoveIdx = i - 1;
+                const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                circle.setAttribute("cx", p.x);
+                circle.setAttribute("cy", p.y);
+                circle.setAttribute("r", (playerMoveIdx === reviewIndex) ? "5" : "3.5");
+                circle.setAttribute("fill", (playerMoveIdx === reviewIndex) ? "#d32f2f" : "#1976d2");
+                circle.setAttribute("stroke", "#fff");
+                circle.setAttribute("stroke-width", "1.5");
+                circle.style.cursor = "pointer";
+
+                if (playerMoveIdx >= 0 && playerMoveIdx < moveLog.length) {
+                    circle.addEventListener("click", () => showReviewMove(playerMoveIdx));
+                }
+                svg.appendChild(circle);
+            });
+
+            // Vertical marker for selected move
+            if (reviewIndex >= 0 && reviewIndex < moveLog.length) {
+                const activePt = points[reviewIndex + 1];
+                if (activePt) {
+                    const marker = document.createElementNS("http://www.w3.org/2000/svg", "line");
+                    marker.setAttribute("x1", activePt.x);
+                    marker.setAttribute("y1", "0");
+                    marker.setAttribute("x2", activePt.x);
+                    marker.setAttribute("y2", H);
+                    marker.setAttribute("stroke", "#d32f2f");
+                    marker.setAttribute("stroke-width", "1.5");
+                    marker.setAttribute("stroke-dasharray", "2,2");
+                    svg.appendChild(marker);
+                }
+            }
+        }
+
+        function renderBotAdaptations() {
+            const list = document.getElementById("bot-adaptation-list");
+            list.innerHTML = "";
+
+            if (botLog.length === 0) {
+                list.innerHTML = `<li style="list-style:none;color:#777;">No level adjustments were made yet.</li>`;
+                return;
+            }
+
+            botLog.forEach(item => {
+                const d = item.decision;
+                const change = d.new - d.old;
+                const dir = change > 0.001 ? "up" : change < -0.001 ? "down" : "unchanged";
+                let text = `Move ${item.move_num}: Bot level ${dir} (${d.old.toFixed(1)} &rarr; ${d.new.toFixed(1)}). ` +
+                           `Reason: <i>${d.fired[0][0]}</i>`;
+
+                if (Math.abs(d.raw) > Math.abs(change) + 0.001) {
+                    text += ` <span style="color:#d84315;font-weight:bold;">[limited by a safety guard]</span>`;
+                }
+
+                const li = document.createElement("li");
+                li.innerHTML = text;
+                list.appendChild(li);
+            });
+        }
+
+<<<<<<< HEAD
+        // Bridge the liquid-glass shell to the existing game logic.
+        document.addEventListener("chessbro:start", (event) => {
+            const detail = event.detail || {};
+            const levelInput = document.getElementById("level");
+            if (levelInput && Number.isFinite(Number(detail.level))) {
+                levelInput.value = String(Math.max(0, Math.min(9, Number(detail.level))));
+            }
+            if (detail.color === "white" || detail.color === "black") {
+                window.newGame(detail.color);
+            }
+        });
+
+=======
+>>>>>>> origin/chachi
+        // Initialize spectator visibility on load
+        updateSpectatorVisibility();
+    </script>
+</body>
+<<<<<<< HEAD
+=======
+
+>>>>>>> origin/chachi
+</html>

@@ -1,3 +1,5 @@
+import asyncio
+import sys
 import threading
 from contextlib import asynccontextmanager
 
@@ -8,6 +10,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from config import STOCKFISH_PATH
+
+# Windows requires ProactorEventLoop for subprocess support in asyncio
+if sys.platform == "win32":
+    asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
 from engine.analysis import analyse_move, position_eval
 from engine.humanlike import choose_move
 from fuzzy.controller import LevelController

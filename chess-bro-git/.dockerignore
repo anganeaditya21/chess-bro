@@ -1,0 +1,6 @@
+﻿.venv
+engines
+.git
+__pycache__
+experiments
+docs
