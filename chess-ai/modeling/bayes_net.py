@@ -15,6 +15,7 @@ QUALITY_EDGES = [0.5, 2, 5, 10, 20]       # win-chance points lost by the move -
 N_QUALITY = len(QUALITY_EDGES) + 1
 N_PTYPE = 3                               # 0 = losing, 1 = balanced, 2 = winning
 SKIP_PLIES = 6                            # the training data starts at ply 7 (random opening not recorded)
+DECIDED_WEIGHT = 0.25                     # downweight moves in decided positions (<10% or >90% win chance)
 TABLES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tables.json")
 
 
@@ -65,15 +66,18 @@ def make_prior(center, sd=1.5, flat=0.10):
 class BayesNetEstimator:
     """Call update() after each of the player's moves."""
 
-    def __init__(self, tables, prior=None):
+    def __init__(self, tables, prior=None, decided_weight=DECIDED_WEIGHT):
         self.log_tables = np.log(tables)
         self.logp = np.log(make_prior(None) if prior is None else np.asarray(prior))
+        self.decided_weight = float(decided_weight)
         self.n_used = 0
 
     def update(self, win_loss, win_best, ply=None):
         if ply is not None and ply <= SKIP_PLIES:       # opening moves say little about skill
             return
-        self.logp = self.logp + self.log_tables[:, ptype_bin(win_best), quality_bin(win_loss)]
+        p = ptype_bin(win_best)
+        w = 1.0 if p == 1 else self.decided_weight
+        self.logp = self.logp + w * self.log_tables[:, p, quality_bin(win_loss)]
         self.logp -= self.logp.max()
         self.n_used += 1
 

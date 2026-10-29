@@ -30,7 +30,7 @@ INPUTS = {
         "winning":  lambda x: trapmf(x, 55, 75, 100, 100),
     },
     "sd": {
-        "unsure":   lambda x: trapmf(x, 1.1, 1.5, 3, 3),         # 1.5+ = very unsure, 1.1- = not unsure
+        "unsure":   lambda x: trapmf(x, 1.15, 1.40, 3, 3),       # 1.40+ = very unsure, 1.15- = not unsure
     },
 }
 
@@ -69,6 +69,10 @@ class LevelController:
         self.band, self.max_step, self.every, self.min_moves = band, max_step, every, min_moves
         self.method = method
 
+    def _raw_step(self, gap, win_chance, est_sd):
+        """The unguarded change of level, plus the rules that produced it. Baselines override this."""
+        return FIS.infer({"gap": gap, "score": win_chance, "sd": est_sd}, method=self.method)
+
     def after_player_move(self, est_mean, est_sd, moves_used, win_chance):
         """Call after each player move. Returns a decision dict when it acts, else None."""
         self.since_update += 1
@@ -77,7 +81,7 @@ class LevelController:
         self.since_update = 0
 
         gap = est_mean - self.bot_level
-        raw, fired = FIS.infer({"gap": gap, "score": win_chance, "sd": est_sd}, method=self.method)
+        raw, fired = self._raw_step(gap, win_chance, est_sd)
         step = float(np.clip(raw, -self.max_step, self.max_step))                       # guard: max step
         lo = max(0.0, self.chosen - self.band)
         hi = min(N_LEVELS - 1.0, self.chosen + self.band)

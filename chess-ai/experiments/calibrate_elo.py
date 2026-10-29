@@ -140,4 +140,4 @@ if __name__ == "__main__":
             done += 1
             if done % 5 == 0 or done == len(jobs):
                 print(f"  {done}/{len(jobs)} games, {time.time() - t0:.0f}s")
-    print("Done.")
+    print("Done.") 
