@@ -121,6 +121,11 @@
   - `docs/report.md`
   - `docs/STATUS.md`
 
+## Git Remote & Deployment: DONE
+- **Remote:** `https://github.com/anganeaditya21/chess-bro.git`
+- **Branch:** `chachi`
+- **Push status:** Pushed successfully (`git push -u origin chachi`). Pull request URL: `https://github.com/anganeaditya21/chess-bro/pull/new/chachi`.
+
 ---
 
 ## 10-Line Project Summary
