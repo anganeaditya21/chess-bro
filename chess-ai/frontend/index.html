@@ -1,333 +1,421 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Adaptive Chess Bot</title>
-
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9/assets/chessground.base.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9/assets/chessground.brown.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9/assets/chessground.cburnett.css">
-
-    <style>
-        #evalbar {
-            width: min(92vw, 480px);
-            height: 14px;
-            background: #333;
-            border-radius: 7px;
-            overflow: hidden;
-            margin-top: 10px;
-        }
-
-        #evalfill {
-            height: 100%;
-            width: 50%;
-            background: #f5f5f5;
-            transition: width 0.4s;
-        }
-
-        #last {
-            margin: 8px;
-            min-height: 22px;
-            font-weight: bold;
-        }
-
-        #log {
-            width: min(92vw, 480px);
-            font-size: 14px;
-            border-collapse: collapse;
-        }
-
-        #log td,
-        #log th {
-            border-bottom: 1px solid #ccc;
-            padding: 3px 6px;
-            text-align: left;
-        }
-
-        body {
-            font-family: sans-serif;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            margin: 16px;
-            background: #f4f1ea;
-        }
-
-        .cg-wrap {
-            width: min(92vw, 480px);
-            height: min(92vw, 480px);
-        }
-
-        #status {
-            margin: 12px;
-            font-size: 18px;
-            min-height: 24px;
-        }
-
-        button {
-            padding: 10px 16px;
-            margin: 4px;
-            font-size: 16px;
-            cursor: pointer;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0B0C0F">
+<title>Chess Bro</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9/assets/chessground.base.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9/assets/chessground.cburnett.css">
+<style>
+:root{--bg:#0B0C0F;--panel:#17191E;--surface:#202329;--text:#F5F5F7;--muted:#A1A1AA;--line:#303238;--accent:#8DAEFF;--light:#E7E3DA;--dark:#8C9A89;--good:#9CC3A6;--warn:#D9B36A;--orange:#E0A27A;--bad:#E58B7B;--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,system-ui,sans-serif;--bs:clamp(340px,calc(100dvh - 190px),700px)}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 var(--font);-webkit-font-smoothing:antialiased;min-height:100dvh;overflow-x:hidden}
+.app{max-width:1180px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 24px max(28px,env(safe-area-inset-bottom))}
+header{display:flex;align-items:baseline;gap:10px;padding:6px 2px 18px}
+header h1{margin:0;font-size:19px;font-weight:600;letter-spacing:-.015em}
+header span{color:var(--muted)}
+main{display:grid;grid-template-columns:var(--bs) minmax(0,1fr);gap:28px;align-items:start}
+.board-col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.player{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 4px;min-height:40px}
+.player b{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.player small{display:block;color:var(--muted);font-size:12.5px}
+.pill{font-size:12px;color:var(--accent);border:1px solid rgba(141,174,255,.45);border-radius:999px;padding:3px 11px;visibility:hidden;white-space:nowrap}
+.pill.on{visibility:visible}
+.stage{display:flex;gap:10px;align-items:stretch}
+.evalbar{position:relative;width:12px;flex:none;border-radius:6px;background:#2B2E35;overflow:hidden}
+.evalfill{position:absolute;left:0;right:0;bottom:0;height:50%;background:var(--light);transition:height .45s ease}
+.stage.flip .evalfill{top:0;bottom:auto}
+.board-wrap{flex:1;min-width:0;aspect-ratio:1;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px var(--line),0 14px 36px rgba(0,0,0,.4)}
+.cg-wrap{width:100%;height:100%}
+.cg-wrap cg-board{background:repeating-conic-gradient(var(--dark) 0 25%,var(--light) 0 50%) 0 0/25% 25%}
+.cg-wrap coords{color:rgba(23,25,30,.6);font-weight:600}
+.cg-wrap cg-board square.last-move{background-color:rgba(141,174,255,.42)}
+.cg-wrap cg-board square.selected{background-color:rgba(141,174,255,.55)}
+.cg-wrap cg-board square.move-dest{background:radial-gradient(rgba(23,25,30,.38) 20%,transparent 23%)}
+.cg-wrap cg-board square.oc.move-dest{background:radial-gradient(transparent 0,transparent 78%,rgba(23,25,30,.38) 80%)}
+.cg-wrap cg-board square.move-dest:hover{background:rgba(141,174,255,.5)}
+.panel{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card h2{margin:0 0 12px;font-size:13px;font-weight:600;color:var(--muted)}
+#status{font-size:21px;font-weight:600;letter-spacing:-.02em;min-height:28px}
+#status.err{color:var(--bad);font-size:15px}
+.evalline{display:flex;align-items:baseline;gap:10px;margin-top:2px;color:var(--muted)}
+.evalline strong{color:var(--text);font-size:15px;font-weight:600}
+.controls{display:flex;flex-direction:column;gap:14px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.row label{color:var(--muted)}
+.row output{min-width:1.5em;text-align:right;font-weight:600}
+input[type=range]{flex:1;accent-color:var(--accent);height:28px;margin:0}
+.btns{display:flex;gap:10px}
+.btn{flex:1;appearance:none;min-height:44px;padding:0 16px;font:inherit;font-weight:500;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:12px;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
+.btn:hover{background:#272A31;border-color:#40434C}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#0B0C0F}
+.btn.primary:hover{background:#A5BFFF;border-color:#A5BFFF}
+.btn:active{transform:scale(.98)}
+.btn:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hint{color:var(--muted);font-size:12.5px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat{background:var(--surface);border-radius:12px;padding:12px 14px}
+.stat span{color:var(--muted);font-size:12.5px}
+.stat .big{display:block;font-size:28px;font-weight:600;letter-spacing:-.03em;line-height:1.15;margin:2px 0}
+.stat .big i{font-style:normal;font-size:13px;font-weight:400;color:var(--muted);margin-left:4px;letter-spacing:0}
+.stat small{display:block;color:var(--muted);font-size:12.5px;min-height:18px}
+.scale{position:relative;height:6px;border-radius:3px;background:var(--surface);margin:20px 7px 6px}
+.band{position:absolute;top:0;bottom:0;border-radius:3px;background:rgba(141,174,255,.28);display:none}
+.mk{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;transform:translate(-50%,-50%);transition:left .4s ease}
+.mk.you{background:var(--accent)}
+.mk.bot{background:var(--panel);border:2px solid var(--light)}
+.legend{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+.why{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+#why{margin:0;line-height:1.5}
+#whyMeta{margin:4px 0 0;color:var(--muted);font-size:12.5px}
+.last{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#lastSan{font-size:22px;font-weight:600;letter-spacing:-.02em}
+#lastSub{color:var(--muted);margin-top:2px}
+.q{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid currentColor}
+.q.best{color:var(--accent)}.q.good{color:var(--good)}.q.inaccuracy{color:var(--warn)}.q.mistake{color:var(--orange)}.q.blunder{color:var(--bad)}
+.hist{max-height:280px;overflow:auto;margin:0 -6px}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th{position:sticky;top:0;background:var(--panel);color:var(--muted);font-weight:500;text-align:left;padding:6px;border-bottom:1px solid var(--line)}
+td{padding:7px 6px;border-bottom:1px solid #22252B;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:rgba(255,255,255,.025)}
+.san{font-weight:600}
+@media (max-width:900px){
+  main{grid-template-columns:minmax(0,1fr);gap:18px}
+  .app{padding-left:12px;padding-right:12px}
+  .card{padding:16px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
 </head>
-
 <body>
-    <h2>Adaptive Chess Bot</h2>
+<div class="app">
+  <header><h1>Chess Bro</h1><span>Adaptive chess</span></header>
+  <main>
+    <section class="board-col" aria-label="Chessboard">
+      <div class="player">
+        <div><b>Bot</b><small id="botLine">Level 3.0</small></div>
+        <span id="botTurn" class="pill">Thinking</span>
+      </div>
+      <div id="stage" class="stage">
+        <div class="evalbar" role="img" aria-label="Evaluation bar"><div id="evalfill" class="evalfill"></div></div>
+        <div class="board-wrap"><div id="board" class="cg-wrap"></div></div>
+      </div>
+      <div class="player">
+        <div><b>You</b><small id="youLine">Playing White</small></div>
+        <span id="youTurn" class="pill">Your move</span>
+      </div>
+    </section>
 
-    <div class="cg-wrap">
-        <div id="evalbar">
-            <div id="evalfill"></div>
+    <aside class="panel">
+      <div class="card">
+        <h2>Game</h2>
+        <div id="status" role="status" aria-live="polite">Starting a game…</div>
+        <div class="evalline"><strong id="evalText">–</strong><span id="evalSub">Evaluation appears after the first position loads</span></div>
+        <div class="controls">
+          <div class="row">
+            <label for="level">Starting level</label>
+            <input id="level" type="range" min="0" max="9" step="1" value="3">
+            <output id="levelVal" for="level">3</output>
+          </div>
+          <div class="btns">
+            <button id="newWhite" class="btn primary" type="button">New game as White</button>
+            <button id="newBlack" class="btn" type="button">New game as Black</button>
+          </div>
+          <div class="hint">The starting level applies to the next game you start.</div>
         </div>
+      </div>
 
-        <div id="last"></div>
-        <div id="board" style="width:100%;height:100%"></div>
-    </div>
+      <div class="card">
+        <h2>Skill and difficulty</h2>
+        <div class="duo">
+          <div class="stat"><span>Your estimated level</span>
+            <b class="big" id="estMain">–<i>of 9</i></b>
+            <small id="estElo">Play a few moves</small>
+            <small id="estSub"></small></div>
+          <div class="stat"><span>Bot level</span>
+            <b class="big" id="botMain">–<i>of 9</i></b>
+            <small id="botElo"></small></div>
+        </div>
+        <div class="scale" aria-hidden="true">
+          <div class="band" id="band"></div>
+          <div class="mk you" id="mkYou" style="left:0;display:none"></div>
+          <div class="mk bot" id="mkBot" style="left:0"></div>
+        </div>
+        <div class="legend"><span>Level 0</span><span>Filled: you, outlined: bot</span><span>Level 9</span></div>
+        <div class="why">
+          <p id="why">The bot adjusts its level only occasionally, once it has seen enough of your moves.</p>
+          <p id="whyMeta"></p>
+        </div>
+      </div>
 
-    <div id="status">Press a button to start</div>
+      <div class="card">
+        <h2>Your last move</h2>
+        <div id="lastEmpty" class="hint">Play a move to see how it compares with the engine's best.</div>
+        <div id="lastBox" hidden>
+          <div class="last"><span id="lastSan"></span><span id="lastLabel" class="q"></span></div>
+          <div id="lastSub"></div>
+        </div>
+      </div>
 
-    <!-- Starting rating selection -->
-    <div style="margin:8px">
-        Starting level:
-        <select id="level">
-            <option value="0">0 (easiest)</option>
-            <option value="1">1</option>
-            <option value="2">2</option>
-            <option value="3" selected>3</option>
-            <option value="4">4</option>
-            <option value="5">5</option>
-            <option value="6">6</option>
-            <option value="7">7</option>
-            <option value="8">8</option>
-            <option value="9">9 (hardest)</option>
-        </select>
-    </div>
+      <div class="card">
+        <h2>Move history</h2>
+        <div id="histEmpty" class="hint">No moves yet.</div>
+        <div class="hist" id="histWrap" hidden>
+          <table id="log">
+            <thead><tr><th>#</th><th>Move</th><th>Best</th><th>CPL</th><th>Quality</th><th>You</th><th>Bot</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="hint" style="margin-top:10px">Elo is approximate, on an engine scale. CPL is centipawn loss.</div>
+      </div>
+    </aside>
+  </main>
+</div>
 
-    <!-- Estimated rating display -->
-    <div id="est" style="font-weight:bold;margin:6px">
-        Estimated level: (play a few moves)
-    </div>
+<script type="module">
+import { Chessground } from "https://cdn.jsdelivr.net/npm/chessground@9/+esm";
 
-    <!-- Adaptive bot level and controller explanation -->
-    <div id="bot" style="font-weight:bold;margin:6px">
-        Bot level: -
-    </div>
-    <div id="why" style="margin:6px;font-size:14px;min-height:20px"></div>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-    <div>
-        <button onclick="newGame('white')">New game as White</button>
-        <button onclick="newGame('black')">New game as Black</button>
-    </div>
+let playerColor = "white";
+let currentFen = null;
+let gameLevel = 3;      // level chosen before this game (0-9)
+let botLevel = 3;       // current adaptive bot level
+let sinceUpdate = 0;    // player moves since the controller last acted
+let botElo = null;
+let moveLog = [];
+let lastState = null;
+let busy = false;
+let gen = 0;            // game counter: ignores replies that belong to an older game
+window.getMoveLog = () => moveLog;
 
-    <!-- Move history and estimated rating -->
-    <table id="log">
-        <thead>
-            <tr>
-                <th>#</th>
-                <th>Move</th>
-                <th>Best</th>
-                <th>CPL</th>
-                <th>Label</th>
-                <th>Est.</th>
-                <th>Bot</th>
-            </tr>
-        </thead>
-        <tbody></tbody>
-    </table>
-    <div style="font-size:12px;color:#666">Elo is approximate, on an engine scale.</div>
+const cg = Chessground($("board"), {
+  movable: { free: false },
+  draggable: { showGhost: true },
+  animation: { duration: 200 },
+});
+window.addEventListener("resize", () => cg.redrawAll());
 
-    <script type="module">
-        import { Chessground } from "https://cdn.jsdelivr.net/npm/chessground@9/+esm";
+async function api(path, body) {
+  const r = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) {
+    let t = await r.text();
+    try { t = JSON.parse(t).detail || t; } catch (_) {}
+    throw new Error(typeof t === "string" ? t : JSON.stringify(t));
+  }
+  return r.json();
+}
 
-        let playerColor = "white";
-        let currentFen = null;
+function setStatus(text, err) {
+  const s = $("status");
+  s.textContent = text;
+  s.className = err ? "err" : "";
+}
 
-        let gameLevel = 3;       // Level selected before this game (0-9)
-        let botLevel = 3;         // Current adaptive bot level
-        let sinceUpdate = 0;      // Player moves since controller last acted
-        let botElo = null;
+function showEval(e) {
+  $("evalfill").style.height = Math.max(0, Math.min(100, e.win_white)) + "%";
+  const mate = Math.abs(e.cp) >= 9000;
+  $("evalText").textContent = mate
+    ? (e.cp > 0 ? "Mate for White" : "Mate for Black")
+    : (e.cp > 0 ? "+" : "") + (e.cp / 100).toFixed(1);
+  $("evalSub").textContent = "White win chance " + e.win_white + "%";
+}
 
-        let moveLog = [];
-        window.getMoveLog = () => moveLog;
+function placeMarkers(estMean, lo, hi) {
+  const pct = v => (Math.max(0, Math.min(9, v)) / 9 * 100) + "%";
+  $("mkBot").style.left = pct(botLevel);
+  const you = $("mkYou"), band = $("band");
+  if (estMean == null) { you.style.display = "none"; band.style.display = "none"; return; }
+  you.style.display = "block";
+  you.style.left = pct(estMean);
+  band.style.display = "block";
+  band.style.left = pct(lo);
+  band.style.width = ((hi - lo) / 9 * 100) + "%";
+}
 
-        const cg = Chessground(document.getElementById("board"), {
-            movable: { free: false },
-            draggable: { showGhost: true },
-        });
+function showBot(decision) {
+  $("botMain").innerHTML = botLevel.toFixed(1) + "<i>of 9</i>";
+  const elo = botElo ? "≈ " + botElo + " Elo" : "";
+  $("botElo").textContent = elo;
+  $("botLine").textContent = "Level " + botLevel.toFixed(1) + (elo ? ", " + elo : "");
+  placeMarkers(lastEst ? lastEst.mean : null, lastEst ? lastEst.lo : 0, lastEst ? lastEst.hi : 0);
+  if (!decision) return;
 
-        async function api(path, body) {
-            const r = await fetch(path, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(body),
-            });
+  const change = decision.new - decision.old;
+  const dir = change > 0.001 ? "up" : change < -0.001 ? "down" : "unchanged";
+  let text = `Bot level ${dir} (${decision.old} → ${decision.new}).`;
+  if (decision.fired && decision.fired[0]) text += " Main reason: " + decision.fired[0][0];
+  if (Math.abs(decision.raw) > Math.abs(change) + 0.001) text += " (limited by a safety guard)";
+  $("why").textContent = text;
+  $("whyMeta").textContent =
+    `Skill gap ${decision.gap > 0 ? "+" : ""}${decision.gap}, your win chance ${decision.score}%, uncertainty ${decision.sd}`;
+}
 
-            if (!r.ok) throw new Error(await r.text());
-            return r.json();
-        }
+let lastEst = null;
+function showEstimate(e) {
+  lastEst = e;
+  if (!e) {
+    $("estMain").innerHTML = "–<i>of 9</i>";
+    $("estElo").textContent = "Play a few moves";
+    $("estSub").textContent = "";
+    placeMarkers(null);
+    return;
+  }
+  $("estMain").innerHTML = e.mean.toFixed(1) + "<i>of 9</i>";
+  $("estElo").textContent = e.elo ? `≈ ${e.elo} Elo (${e.elo_lo}–${e.elo_hi})` : "";
+  $("estSub").textContent = `Likely level ${e.lo}–${e.hi}, ${e.moves_used} moves counted`;
+  placeMarkers(e.mean, e.lo, e.hi);
+  $("youLine").textContent = `Playing ${playerColor === "white" ? "White" : "Black"}, estimated level ${e.mean.toFixed(1)}`;
+}
 
-        function render(state) {
-            currentFen = state.fen;
+function showAnalysis(a, e) {
+  $("lastEmpty").hidden = true;
+  $("lastBox").hidden = false;
+  $("lastSan").textContent = a.san;
+  const lab = $("lastLabel");
+  lab.textContent = a.label;
+  lab.className = "q " + a.label;
+  $("lastSub").textContent = `CPL ${a.cpl}, best was ${a.best_san}`;
+  showEstimate(e);
 
-            const myTurn =
-                state.turn === playerColor && !state.game_over;
+  $("histEmpty").hidden = true;
+  $("histWrap").hidden = false;
+  const row = document.createElement("tr");
+  row.innerHTML =
+    `<td>${moveLog.length}</td>` +
+    `<td class="san">${esc(a.san)}</td>` +
+    `<td>${esc(a.best_san)}</td>` +
+    `<td>${esc(a.cpl)}</td>` +
+    `<td><span class="q ${esc(a.label)}">${esc(a.label)}</span></td>` +
+    `<td>${e.mean.toFixed(1)}</td>` +
+    `<td>${botLevel.toFixed(1)}</td>`;
+  document.querySelector("#log tbody").appendChild(row);
+  $("histWrap").scrollTop = $("histWrap").scrollHeight;
+}
 
-            cg.set({
-                fen: state.fen,
-                orientation: playerColor,
-                turnColor: state.turn,
-                check: state.check,
-                lastMove: state.last_move,
+function render(state) {
+  lastState = state;
+  currentFen = state.fen;
+  const myTurn = state.turn === playerColor && !state.game_over && !busy;
 
-                movable: {
-                    free: false,
-                    color: myTurn ? playerColor : undefined,
-                    dests: myTurn
-                        ? new Map(Object.entries(state.dests))
-                        : new Map(),
-                    events: { after: onUserMove },
-                },
-            });
+  cg.set({
+    fen: state.fen,
+    orientation: playerColor,
+    turnColor: state.turn,
+    check: state.check,
+    lastMove: state.last_move,
+    movable: {
+      free: false,
+      color: myTurn ? playerColor : undefined,
+      dests: myTurn ? new Map(Object.entries(state.dests)) : new Map(),
+      events: { after: onUserMove },
+    },
+  });
 
-            const s = document.getElementById("status");
+  $("stage").classList.toggle("flip", playerColor === "black");
+  showEval(state.eval);
 
-            if (state.game_over) {
-                s.textContent = "Game over: " + state.result;
-            } else {
-                s.textContent = myTurn
-                    ? "Your move"
-                    : "Bot is thinking...";
-            }
+  if (state.game_over) {
+    const r = state.result;
+    const who = r === "1-0" ? "White wins" : r === "0-1" ? "Black wins" : "Draw";
+    setStatus(`Game over: ${who} (${r})`);
+  } else {
+    setStatus(state.turn === playerColor ? "Your move" : "Bot is thinking…");
+  }
+  $("youTurn").classList.toggle("on", state.turn === playerColor && !state.game_over);
+  $("botTurn").classList.toggle("on", state.turn !== playerColor && !state.game_over);
+}
 
-            document.getElementById("evalfill").style.width =
-                state.eval.win_white + "%";
-        }
+async function onUserMove(orig, dest) {
+  if (busy) return;
+  const myGen = gen;
+  busy = true;
+  cg.set({ movable: { color: undefined, dests: new Map() } });
+  setStatus("Analysing and thinking…");
+  $("youTurn").classList.remove("on");
+  $("botTurn").classList.add("on");
 
-        function showBot(decision) {
-            document.getElementById("bot").textContent =
-                `Bot level: ${botLevel.toFixed(1)} of 9` + (botElo ? ` (≈ ${botElo} Elo)` : "");
+  try {
+    const state = await api("/api/move", {
+      fen: currentFen,
+      move: orig + dest,
+      history: moveLog.map(a => ({ win_loss: a.win_loss, win_best: a.win_best, ply: a.ply })),
+      prior_level: gameLevel,
+      bot_level: botLevel,
+      since_update: sinceUpdate,
+    });
+    if (myGen !== gen) return;
+    busy = false;
 
-            if (!decision) return;
+    botLevel = state.bot.level;
+    botElo = state.bot.elo;
+    sinceUpdate = state.bot.since_update;
 
-            const change = decision.new - decision.old;
+    if (state.analysis) {
+      state.analysis.est = state.estimate.mean;
+      state.analysis.bot = botLevel;
+      moveLog.push(state.analysis);
+      showAnalysis(state.analysis, state.estimate);
+    }
+    showBot(state.bot.decision);
+    render(state);
+  } catch (e) {
+    if (myGen !== gen) return;
+    busy = false;
+    if (lastState) render(lastState);   // put the board back in sync with the server
+    setStatus("Error: " + e.message, true);
+  }
+}
 
-            const dir =
-                change > 0.001
-                    ? "up"
-                    : change < -0.001
-                        ? "down"
-                        : "unchanged";
+window.newGame = async (color) => {
+  const myGen = ++gen;
+  playerColor = color;
+  gameLevel = Number($("level").value);
+  moveLog = [];
+  busy = true;
 
-            let text =
-                `Bot level ${dir} (${decision.old} -> ${decision.new}). ` +
-                `Main reason: ${decision.fired[0][0]}`;
+  document.querySelector("#log tbody").innerHTML = "";
+  $("histWrap").hidden = true;
+  $("histEmpty").hidden = false;
+  $("lastBox").hidden = true;
+  $("lastEmpty").hidden = false;
+  $("why").textContent = "The bot adjusts its level only occasionally, once it has seen enough of your moves.";
+  $("whyMeta").textContent = "";
+  $("youLine").textContent = "Playing " + (color === "white" ? "White" : "Black");
+  showEstimate(null);
+  setStatus("Starting a game…");
 
-            if (
-                Math.abs(decision.raw) >
-                Math.abs(change) + 0.001
-            ) {
-                text += " [limited by a safety guard]";
-            }
+  try {
+    const state = await api("/api/new", { player_color: color, level: gameLevel });
+    if (myGen !== gen) return;
+    busy = false;
+    botLevel = state.bot.level;
+    botElo = state.bot.elo;
+    sinceUpdate = state.bot.since_update;
+    showBot(null);
+    render(state);
+  } catch (e) {
+    if (myGen !== gen) return;
+    busy = false;
+    setStatus("Error: " + e.message, true);
+  }
+};
 
-            document.getElementById("why").textContent = text;
-        }
+$("newWhite").addEventListener("click", () => window.newGame("white"));
+$("newBlack").addEventListener("click", () => window.newGame("black"));
+$("level").addEventListener("input", () => { $("levelVal").textContent = $("level").value; });
 
-        function showAnalysis(a, e) {
-            document.getElementById("last").textContent =
-                `${a.san}: ${a.label.toUpperCase()} ` +
-                `(CPL ${a.cpl}, best was ${a.best_san})`;
-
-            const elo = e.elo ? ` ≈ ${e.elo} Elo (${e.elo_lo}-${e.elo_hi})` : "";
-            document.getElementById("est").textContent =
-                `Estimated level: ${e.mean.toFixed(1)} of 9${elo}, likely range ${e.lo}-${e.hi}, ${e.moves_used} moves counted`;
-
-            const row = document.createElement("tr");
-
-            row.innerHTML =
-                `<td>${moveLog.length}</td>` +
-                `<td>${a.san}</td>` +
-                `<td>${a.best_san}</td>` +
-                `<td>${a.cpl}</td>` +
-                `<td>${a.label}</td>` +
-                `<td>${e.mean.toFixed(1)}</td>` +
-                `<td>${botLevel.toFixed(1)}</td>`;
-
-            document.querySelector("#log tbody").appendChild(row);
-        }
-
-        async function onUserMove(orig, dest) {
-            document.getElementById("status").textContent =
-                "Analysing and thinking...";
-
-            try {
-                const state = await api("/api/move", {
-                    fen: currentFen,
-                    move: orig + dest,
-
-                    history: moveLog.map(a => ({
-                        win_loss: a.win_loss,
-                        win_best: a.win_best,
-                        ply: a.ply,
-                    })),
-
-                    prior_level: gameLevel,
-                    bot_level: botLevel,
-                    since_update: sinceUpdate,
-                });
-
-                botLevel = state.bot.level;
-                botElo = state.bot.elo;
-                sinceUpdate = state.bot.since_update;
-
-                if (state.analysis) {
-                    state.analysis.est = state.estimate.mean;
-                    state.analysis.bot = botLevel;
-
-                    moveLog.push(state.analysis);
-
-                    showAnalysis(state.analysis, state.estimate);
-                }
-
-                showBot(state.bot.decision);
-                render(state);
-
-            } catch (e) {
-                document.getElementById("status").textContent =
-                    "Error: " + e.message;
-            }
-        }
-
-        window.newGame = async (color) => {
-            playerColor = color;
-            gameLevel = Number(
-                document.getElementById("level").value
-            );
-
-            moveLog = [];
-
-            document.querySelector("#log tbody").innerHTML = "";
-            document.getElementById("last").textContent = "";
-            document.getElementById("why").textContent = "";
-
-            document.getElementById("est").textContent =
-                "Estimated level: (play a few moves)";
-
-            const state = await api("/api/new", {
-                player_color: color,
-                level: gameLevel,
-            });
-
-            botLevel = state.bot.level;
-            botElo = state.bot.elo;
-            sinceUpdate = state.bot.since_update;
-
-            showBot(null);
-            render(state);
-        };
-    </script>
+window.newGame("white");
+</script>
 </body>
-
 </html>
