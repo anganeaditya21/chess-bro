@@ -1,188 +1,186 @@
-# Adaptive Chess AI
+<div align="center">
 
-An adaptive chess sparring partner that dynamically estimates a player's skill level (0–9) online and adjusts its playing strength in real time to match the player, keeping games balanced, engaging, and instructive.
+# ♞ Chess Bro
+
+### Chess that learns how you play.
+
+An adaptive chess sparring partner. It judges every move you make, estimates your level on a 0–9 scale, and nudges its own strength toward yours in small, guarded steps.
+
+![Python](https://img.shields.io/badge/Python-3.11+-4EA9FF?style=for-the-badge&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-backend-7BE0B0?style=for-the-badge&logo=fastapi&logoColor=white)
+![Stockfish](https://img.shields.io/badge/Stockfish-UCI-8FDCFF?style=for-the-badge)
+![Tests](https://img.shields.io/badge/tests-18-FFC27A?style=for-the-badge)
+
+<img src="docs/images/landing.png" alt="Chess Bro landing page" width="860">
+
+</div>
 
 ---
 
-## Architecture Overview
+## ✨ How it works
+
+| | Step | What happens |
+|---|---|---|
+| 1 | **Every move is judged** | Stockfish (depth 12) compares your move with the best one and measures the win chance it cost you. |
+| 2 | **Your level is estimated** | A Bayesian network turns those results into a level from 0 to 9, with a likely range. |
+| 3 | **The bot adjusts** | A Mamdani fuzzy controller moves the bot's strength toward yours, never faster than 0.5 levels per update. |
+
+The bot's own moves come from Stockfish's top five candidates, weighted by a softmax whose depth and temperature depend on the current level.
+
+<div align="center">
+<img src="docs/images/new-game.png" alt="New game sheet: choose colour and starting level" width="640">
+</div>
+
+## 🧭 Architecture
 
 ```mermaid
-flowchart TD
-    subgraph Frontend["Frontend (Chessground UI)"]
-        UI["Interactive Board & Move Input"]
-        Spec["Spectator Panel (Toggleable)"]
-        Review["Post-Game Review Screen"]
-    end
-
-    subgraph Backend["FastAPI Backend (Stateless)"]
-        API["/api/new & /api/move Endpoints"]
-    end
-
-    subgraph Engine["Stockfish Engine Core"]
-        Judge["Judge Engine (Depth 12)<br/>analyse_move()"]
-        Bot["Human-Like Engine<br/>choose_move() (Top-5 + Softmax)"]
-    end
-
-    subgraph AI_Modules["Adaptive AI Pipeline"]
-        Bayes["Unit 1: Bayesian Network Estimator<br/>P(Quality | Level, PositionType)"]
-        Fuzzy["Unit 2: Mamdani Fuzzy Controller<br/>Inputs: Gap, Score, Uncertainty (sd)<br/>Guards: max_step, band, min_moves, every"]
-        Elo["Elo Calibration Map<br/>Monotonic UCI_Elo Anchor Mapping"]
-    end
-
-    UI -->|Player Move (UCI)| API
-    API --> Judge
-    Judge -->|CPL, Win-Loss, Quality Bin| Bayes
-    Bayes -->|Estimated Level, Posterior SD| Fuzzy
-    Fuzzy -->|New Bot Level (Guarded)| Bot
-    Bot -->|Bot Counter-Move| API
-    Elo -.->|Estimated & Bot Elo| API
-    API -->|Game State + Analysis + Estimate| UI
-    UI -.-> Spec
-    UI -.-> Review
+flowchart LR
+    UI["Browser<br/>Chessground board"] -->|"fen, move, history,<br/>prior_level, bot_level, since_update"| API["FastAPI<br/>POST /api/move"]
+    API --> Judge["Judge<br/>analyse_move()<br/>Stockfish depth 12"]
+    Judge -->|"win_loss, win_best, ply"| Bayes["Bayesian estimator<br/>P(quality | level, position type)"]
+    Bayes -->|"mean, sd, moves_used"| Fuzzy["Fuzzy controller<br/>gap · score · sd"]
+    Fuzzy -->|"bot level (guarded)"| Bot["Human-like bot<br/>top-5 + softmax"]
+    Bot --> API
+    API -->|"state, analysis, estimate, bot"| UI
 ```
 
----
+The server is stateless: the browser sends the move history, the chosen starting level, the bot's current level and a controller counter with each request, and the server rebuilds the estimator and controller from them.
 
-## Course Units Implemented
+| Component | File | Role |
+|---|---|---|
+| API | `backend/main.py` | `/api/new`, `/api/move`, serves the frontend |
+| Move judge | `engine/analysis.py` | Centipawn loss, win chance, move label |
+| Opponent | `engine/humanlike.py` | Level → depth and temperature → move |
+| Estimator | `modeling/bayes_net.py` | Posterior over levels 0–9 |
+| Elo map | `modeling/elo.py` | Approximate Elo labels (engine scale) |
+| Controller | `fuzzy/controller.py`, `fuzzy/mamdani.py` | Fuzzy level change plus guardrails |
 
-- **Unit 1 — Bayesian Networks:** An online Bayesian network estimating skill level from move quality conditional on position type (`losing`, `balanced`, `winning`) with empirical conditional probability tables (`modeling/tables.json`).
-- **Unit 2 — Fuzzy Control:** Mamdani fuzzy inference system with triangular and trapezoidal membership functions comparing centroid vs. mean of maxima (MoM) defuzzification, equipped with safety guards (`max_step`, `band`, `every`, `min_moves`).
-- **Unit 3 — Genetic Algorithm:** Hyperparameter optimization (`tune_ga.py`) evolving controller and estimator parameters (band, max_step, every, min_moves, prior_sd, decided_weight) compared against uniform random search under identical evaluation budgets.
-- *Deliberately Excluded by Design:* Reinforcement Learning (RL) and Gaussian Mixture Models (GMM).
+## 🔬 The three mechanisms
 
----
+### 1. Move analysis
+`win% = 50 + 50 · (2 / (1 + e^(−0.00368208 · cp)) − 1)`
 
-## Windows Setup
+A move's `win_loss` is the win chance of the best move minus that of the move played. Labels: **best** (engine's top move), **good** (< 10 points lost), **inaccuracy** (< 20), **mistake** (< 30), **blunder** (≥ 30).
 
-### Prerequisites
-- Windows 10/11 with PowerShell
-- Python 3.11+
-- Stockfish UCI binary (included under `engine/stockfish/`)
+### 2. Bayesian skill estimate
+The network is `Level → MoveQuality ← PositionType`. Move quality has six bins of `win_loss`, and position type is losing / balanced / winning. The conditional tables were **counted from 33,303 simulated moves across 400 simulated games** (`modeling/tables.json`). Opening plies up to 6 are skipped, and moves in already-decided positions count with weight 0.25. The starting level you choose becomes a prior: a bump around that level plus 10% flat mass.
 
-### Setup Virtual Environment
+### 3. Fuzzy controller
+Inputs: `gap` (estimated level − bot level), `score` (your win chance after the move) and `sd` (estimate uncertainty). Ten rules, centroid defuzzification, output between −1 and +1 levels.
+
+<div align="center"><img src="docs/images/fuzzy-membership.png" alt="Membership functions" width="860"></div>
+
+**Guardrails (defaults):**
+
+| Guard | Value |
+|---|---|
+| Max change per update | 0.5 levels |
+| Band around your chosen level | ±2 levels |
+| Acts every | 3 player moves |
+| Minimum counted moves | 4 |
+
+## 📊 Results (simulation only)
+
+All numbers come from `docs/results.md`. They use simulated players, not people.
+
+| Experiment | Setup | Result |
+|---|---|---|
+| Estimator error | 800 simulated sequences, flat prior | MAE in levels: 2.09 (5 moves) → 1.70 → 1.30 → 1.06 (40 moves) |
+| Adaptive vs fixed bot | 540 main games, error from move 15 on | fixed 1.23 · if/else 0.82 · **fuzzy centroid 0.81** · fuzzy MoM 0.97 |
+| Difference vs fixed | same | −0.41 [−0.60, −0.22] for fuzzy centroid (95% CI) |
+| Safety | 600 simulated games | 0 band violations, largest step 0.50 |
+| Genetic algorithm vs defaults | 60 held-out games | +0.01 [−0.27, +0.30], so defaults kept |
+
+Fuzzy centroid and the plain if/else baseline showed no clear difference in tracking error.
+
+## 🚀 Quick start
+
+**Requirements:** Python 3.11+ and a Stockfish UCI binary. The board assets are loaded from a CDN, so the browser needs internet access.
+
 ```powershell
-# Create virtual environment
 python -m venv .venv
-
-# Activate environment
 .\.venv\Scripts\Activate.ps1
-
-# Install server requirements
 pip install -r requirements.txt
+pip install -r requirements-dev.txt   # tests and experiments
 
-# Install development and testing dependencies
-pip install -r requirements-dev.txt
-```
-
-### Stockfish Configuration
-The Stockfish binary path is configured in `config.py`. By default, it resolves to `engine/stockfish/stockfish-windows-x86-64-universal.exe`. On Linux/Docker, override it via the `STOCKFISH_PATH` environment variable:
-```powershell
+# Stockfish: defaults to engine/stockfish/stockfish-windows-x86-64-universal.exe
+# Elsewhere, point to your binary:
 $env:STOCKFISH_PATH = "C:\path\to\stockfish.exe"
-```
 
----
-
-## Running Locally
-
-Start the local server with Uvicorn:
-```powershell
 python -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
 ```
-Open your browser at `http://127.0.0.1:8000`.
 
----
+Open <http://127.0.0.1:8000>. On Linux or macOS use `export STOCKFISH_PATH=/usr/games/stockfish` and the same `uvicorn` command.
 
-## Running Automated Tests
+### Docker
 
-Run the full pytest suite:
+```bash
+docker build -t chess-bro .
+docker run -p 8000:8000 chess-bro
+```
+
+The image is based on `python:3.11-slim`, installs Stockfish with `apt-get`, and starts uvicorn on `$PORT` (default 8000). `docs/STATUS.md` includes a Render deployment checklist.
+
+### Tests
+
 ```powershell
 python -m pytest -q
 ```
 
----
+18 tests cover analysis, estimator, controller, API and Elo mapping.
 
-## Running Experiments (In Order)
+## 🧪 Reproducing the experiments
 
-All experiments run one at a time with `--workers 3` from the repository root:
+Run from the repository root, in this order (details in `docs/results.md`):
 
-1. **Generate Move Dataset (isolated engine searches):**
-   ```powershell
-   python experiments/generate_data.py --games 40 --workers 4
-   ```
-2. **Validate Dataset CPL Monotonicity:**
-   ```powershell
-   python experiments/check_data.py
-   ```
-3. **Compare Estimators:**
-   ```powershell
-   python experiments/compare_estimators.py
-   ```
-4. **Tune Estimator Posterior Coverage:**
-   ```powershell
-   python experiments/tune_estimator.py
-   ```
-5. **Decided Positions Weight & Uncertainty Tuning:**
-   ```powershell
-   python experiments/recheck_after_fix.py
-   ```
-6. **Rebuild Probability Tables:**
-   ```powershell
-   python scripts/05_build_tables.py
-   ```
-7. **Calibrate Elo Ratings against Stockfish Anchors:**
-   ```powershell
-   python experiments/calibrate_elo.py --games 8 --anchors 1320,1700,2100,2500,2900 --workers 3
-   ```
-8. **Fit Monotonic Elo Map:**
-   ```powershell
-   python experiments/fit_elo.py
-   ```
-9. **Search Bias Verification:**
-   ```powershell
-   python experiments/bias_check.py --games 40 --workers 3
-   ```
-10. **Closed-Loop Simulation (600 games):**
-    ```powershell
-    python experiments/simulate.py --experiment all --games 15 --workers 3
-    ```
-11. **Analyze Closed-Loop Simulation:**
-    ```powershell
-    python experiments/analyze_simulation.py
-    ```
-12. **Hyperparameter Tuning with GA vs Random Search:**
-    ```powershell
-    python experiments/tune_ga.py --repeats 2 --workers 3
-    ```
+```powershell
+python experiments/generate_data.py --games 40 --workers 4
+python experiments/check_data.py
+python experiments/compare_estimators.py
+python experiments/tune_estimator.py
+python experiments/recheck_after_fix.py
+python scripts/05_build_tables.py
+python experiments/calibrate_elo.py --games 8 --anchors 1320,1700,2100,2500,2900 --workers 3
+python experiments/fit_elo.py
+python experiments/bias_check.py --games 40 --workers 3
+python experiments/simulate.py --experiment all --games 15 --workers 3
+python experiments/analyze_simulation.py
+python experiments/tune_ga.py --repeats 2 --workers 3
+```
 
-All empirical metrics and raw outputs are documented in [docs/results.md](file:///c:/Users/Vishesh/Downloads/chess-bro-new-feature/chess-bro-new-feature/chess-ai/docs/results.md).
+## 🗂 Project layout
+
+```
+backend/      FastAPI app (main.py)
+frontend/     index.html, styles.css, shell.js (glass UI, spectator and review views)
+engine/       analysis.py (judge), humanlike.py (opponent)
+modeling/     bayes_net.py, elo.py, tables.json, elo_map.json
+fuzzy/        mamdani.py, controller.py, baseline.py
+experiments/  data generation, estimator comparison, simulation, GA tuning
+scripts/      smoke tests and table builder
+tests/        pytest suite
+docs/         goals, report, results, status
+```
+
+## 👀 In the interface
+
+- **Bot level badge** is always visible during a game.
+- **Spectator view** (off by default) reveals the eval bar, estimated level and range, and why the controller acted.
+- **Review game** shows best vs played move arrows, a win-chance chart, key moments and the bot's adaptation history.
+
+## ⚠️ Limitations
+
+- Evaluation used simulated players built from the bot's own depth/temperature engine, so behaviour with real people may differ.
+- Elo labels sit on Stockfish's `UCI_Elo` scale from fast anchor games (0.1 s/move) and likely overstate human-equivalent ratings.
+- The estimator needs roughly 20 moves to reach an error near 1.3 levels.
+- `bot_level` is sent by the client, so it can be tampered with.
+- In already-decided positions a costly move can still be labelled "good".
+- Training positions came from random 6-ply openings, not human opening books.
+
+## 🔭 Future work
+
+Suggested in `docs/report.md`: calibrate the tables on real human games, compare against a reinforcement-learning baseline, and run a controlled user study. None of these is implemented yet.
 
 ---
 
-## Deployment on Render (Docker)
-
-The project includes a production-ready `Dockerfile` based on `python:3.11-slim`:
-- Installs the system `stockfish` package via `apt-get`.
-- Installs only minimal production dependencies from `requirements.txt`.
-- Sets `ENV STOCKFISH_PATH=/usr/games/stockfish`.
-- Starts the FastAPI app via `uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000}`.
-
-### Render Deployment Checklist
-1. Link GitHub repository to Render and set branch to `new-feature`.
-2. Select **Docker** environment.
-3. Verify environment variables and health check routes.
-4. Open the live URL (e.g. `https://chess-bro.onrender.com`).
-5. Play 3 moves as White and 3 moves as Black to verify full functionality.
-
----
-
-## Limitations
-
-- **Engine Elo Scale:** Levels are mapped to Stockfish's UCI_Elo scale where anchor matches ran at short time limits (0.1s/move), likely overstating human-equivalent ratings.
-- **Simulated Humans:** Closed-loop evaluation used the bot's own human-like engine at varying depths/temperatures; performance with real human players will exhibit greater variance.
-- **Non-Linear Elo Spacing:** The level ladder is non-linear (approx. 120–190 Elo per level at low levels, up to ~350 Elo per level at high levels).
-- **Estimator Convergence Lag:** The Bayesian estimator has an MAE of ~1.3 levels at move 20; early moves are inherently noisy.
-- **Beginner Floor:** Level 0 (depth 1, $T=300$) may still play tactical captures that challenge absolute beginners.
-- **Client-Side Bot Level State:** The browser client transmits `bot_level` in requests to remain stateless, allowing deliberate client-side tampering.
-- **Decided Position Labeling:** In positions outside 10–90% win chance, moves losing centipawns may still be labelled "good" because win-chance loss is negligible.
-- **Opening Variety:** Simulated games started from random 6-ply openings rather than realistic human opening books.
-- **Free-Tier Sleep:** Render free instances spin down after 15 minutes of inactivity, resulting in a cold start delay.
+<div align="center">Built with python-chess, NumPy, FastAPI, Chessground and Stockfish.</div>
