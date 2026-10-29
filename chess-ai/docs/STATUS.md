@@ -23,3 +23,17 @@
   - `docs/results.md`
   - `requirements-dev.txt`
   - `scripts/smoke_test.py`
+
+
+
+## Stage 2 - Simulation experiments: DONE
+- **Commands run:**
+  - `python experiments/bias_check.py --games 40 --workers 3` (Passed: human score 0.575, 95% bootstrap CI [0.425, 0.725] contains 0.5)
+  - `python experiments/simulate.py --experiment all --games 15 --workers 3` (600 games completed in 2753s)
+  - `python experiments/analyze_simulation.py` (Full analysis generated and documented in `docs/results.md`)
+- **Key numbers:**
+  - `fuzzy_centroid` and `ifelse` both reduced tracking error vs `fixed` by -0.41 levels (95% CI [-0.60, -0.22] and [-0.59, -0.21]).
+  - Zero band violations across all 600 games.
+- **Files updated:**
+  - `experiments/bias_check.py`
+  - `docs/results.md`

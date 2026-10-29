@@ -164,3 +164,87 @@ level   games   fitted Elo   +- approx   monotone Elo   note
 
 Saved C:\chess-bro\chess-ai\modeling\elo_map.json
 ```
+
+
+
+---
+
+## Bias check
+
+### Raw Output: `python experiments/bias_check.py --games 40 --workers 3`
+```
+Running bias check: 40 games (Human L5 vs Fixed Bot L5), 3 workers...
+  10/40 games, current mean = 0.650 (40s)
+  20/40 games, current mean = 0.675 (87s)
+  30/40 games, current mean = 0.650 (138s)
+  40/40 games, current mean = 0.575 (193s)
+
+==================================================
+BIAS CHECK RESULTS
+==================================================
+Games played: 40
+Human score:  0.575 [95% CI: 0.425, 0.725]
+Pass check (interval contains 0.5): True
+==================================================
+PASS: Search bias is eliminated. The 95% bootstrap interval contains 0.5.
+```
+
+---
+
+## Closed-loop simulation
+
+### Raw Output: `python experiments/analyze_simulation.py`
+```
+30141 logged moves, 600 games (540 main, 60 switch)
+
+=== MAIN EXPERIMENT: static players ===
+
+1) How close does the bot get to the player's true level? (mean |bot level - true level|, moves 15 on; lower is better)
+method           all games                               start too low                start right             start too high
+fixed            1.23 [1.07, 1.38]                   2.00 [2.00, 2.00]          0.00 [0.00, 0.00]          1.67 [1.51, 1.80]
+ifelse           0.82 [0.72, 0.93]                   0.76 [0.59, 0.95]          0.85 [0.69, 1.01]          0.85 [0.64, 1.08]
+fuzzy_centroid   0.81 [0.70, 0.92]                   0.66 [0.46, 0.92]          0.95 [0.81, 1.10]          0.83 [0.67, 0.99]
+fuzzy_mom        0.97 [0.86, 1.10]                   0.97 [0.74, 1.22]          0.87 [0.73, 1.01]          1.08 [0.88, 1.28]
+
+   difference vs fixed bot, all games (negative = closer to the player's level):
+   ifelse           -0.41 [-0.59, -0.21]
+   fuzzy_centroid   -0.41 [-0.60, -0.22]
+   fuzzy_mom        -0.25 [-0.44, -0.06]
+
+2) Player's score against the bot (0.5 = perfectly balanced), by how well they chose their start level:
+method                    start too low            start right         start too high
+fixed                       0.89 (n=45)            0.48 (n=45)            0.09 (n=45)
+ifelse                      0.93 (n=45)            0.53 (n=45)            0.20 (n=45)
+fuzzy_centroid              0.89 (n=45)            0.62 (n=45)            0.24 (n=45)
+fuzzy_mom                   0.89 (n=45)            0.53 (n=45)            0.27 (n=45)
+
+3) Smoothness and safety guards (per game):
+method             mean |change| per move  direction reversals  largest single step  band violations
+fixed                               0.000                 0.00                 0.00                0
+ifelse                              0.042                 0.39                 0.50                0
+fuzzy_centroid                      0.049                 1.56                 0.50                0
+fuzzy_mom                           0.041                 0.69                 0.50                0
+
+4) Estimator error (|estimated level - true level|, all methods pooled):
+   after 10 moves: 0.99 [0.93, 1.06]   (540 games long enough)
+   after 20 moves: 0.81 [0.76, 0.87]   (529 games long enough)
+   after 40 moves: 0.76 [0.70, 0.81]   (419 games long enough)
+
+=== SWITCH EXPERIMENT: level 2 for 20 moves, then level 5 (chosen level 3, so both are inside the band) ===
+method            games  avg human moves  bot level @ move 20  bot level @ move 40  recovered (within 1 of 5)  moves to recover
+fixed                15             47.1                 3.00          3.00 (n=10)                         0%               nan
+ifelse               15             51.4                 2.80          3.25 (n=12)                        60%              15.1
+fuzzy_centroid       15             50.1                 2.66          2.58 (n=11)                        33%              11.0
+fuzzy_mom            15             55.7                 2.50          2.69 (n=13)                        33%              11.2
+   ('moves to recover' only counts games that did recover; the strong half of the game can end early)
+```
+
+### Analysis of Simulation Findings
+1. In the main experiment across all games, both `ifelse` (mean level difference -0.41 [-0.59, -0.21]) and `fuzzy_centroid` (-0.41 [-0.60, -0.22]) tracked the player's true level significantly closer than the fixed bot.
+2. Between `ifelse` (0.82 [0.72, 0.93]) and `fuzzy_centroid` (0.81 [0.70, 0.92]), there is no clear difference in overall level tracking error.
+3. `fuzzy_mom` was less effective at tracking than centroid, achieving an error reduction of -0.25 [-0.44, -0.06] vs fixed.
+4. When players started with the right level, the fixed bot naturally had zero error (0.00 [0.00, 0.00]), while adaptive methods drifted slightly away (0.85 to 0.95 levels).
+5. When players started with a level that was too high, adaptive methods mitigated the mismatch, increasing the player's win rate from 0.09 (fixed) to 0.20–0.27.
+6. Safety guards were strictly maintained across all adaptive methods, resulting in zero band violations and a maximum single step of exactly 0.50 levels.
+7. `fuzzy_centroid` exhibited more direction reversals per game (1.56) than `ifelse` (0.39) and `fuzzy_mom` (0.69).
+8. In the switch experiment, `ifelse` recovered to within 1 level of the new target in 60% of games, while `fuzzy_centroid` and `fuzzy_mom` recovered in 33% of games, with recovering games taking 11.0 to 15.1 moves.
