@@ -13,7 +13,7 @@ import chess
 import chess.engine
 import numpy as np
 
-from engine.analysis import MATE_CP
+from engine.analysis import MATE_CP, position_eval
 
 #          level:   0    1    2    3    4    5    6    7    8    9
 DEPTHS = [          1,   2,   2,   3,   3,   4,   5,   6,   8,  10]
@@ -38,10 +38,26 @@ def choose_move(engine, board, level, rng=random):
         return next(iter(board.legal_moves))
 
     depth, temp = level_params(level)
+    # game=object() makes python-chess send "ucinewgame", so Stockfish starts this search with an empty
+    # memory. Without it, positions searched earlier (by the judge, or by a stronger opponent) would
+    # give the bot a free deep look and make every level stronger than its settings say.
     infos = engine.analyse(board, chess.engine.Limit(depth=depth),
-                           multipv=min(N_CANDIDATES, n_legal))
+                           multipv=min(N_CANDIDATES, n_legal), game=object())
     mover = board.turn
     cands = [(i["pv"][0], i["score"].pov(mover).score(mate_score=MATE_CP)) for i in infos]
     best = max(cp for _, cp in cands)
     weights = [math.exp((cp - best) / temp) for _, cp in cands]
     return rng.choices([m for m, _ in cands], weights=weights, k=1)[0]
+
+
+def random_opening(engine, rng, plies=6):
+    """A few random plies, accepted only if the position is roughly balanced."""
+    for _ in range(30):
+        b = chess.Board()
+        for _ in range(plies):
+            b.push(rng.choice(list(b.legal_moves)))
+            if b.is_game_over():
+                break
+        if not b.is_game_over() and abs(position_eval(engine, b)["cp"]) <= 150:
+            return b
+    return chess.Board()
