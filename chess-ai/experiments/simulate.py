@@ -30,7 +30,7 @@ from engine.analysis import analyse_move, position_eval
 from engine.humanlike import choose_move, random_opening
 from fuzzy.baseline import FixedController, ThresholdController
 from fuzzy.controller import LevelController
-from modeling.bayes_net import BayesNetEstimator, load_tables, make_prior
+from modeling.bayes_net import BayesNetEstimator, DECIDED_WEIGHT, load_tables, make_prior
 
 MAX_PLIES = 130
 TABLES = load_tables()
@@ -39,6 +39,7 @@ METHODS = {
     "ifelse": lambda chosen: ThresholdController(chosen),
     "fuzzy_centroid": lambda chosen: LevelController(chosen, method="centroid"),
     "fuzzy_mom": lambda chosen: LevelController(chosen, method="mom"),
+    "custom": lambda chosen: LevelController(chosen, method="centroid"),
 }
 FIELDS = ["exp", "method", "scenario", "game_id", "chosen", "move_idx", "human_level",
           "est_mean", "est_sd", "bot_level", "score", "n_moves"]
@@ -68,13 +69,28 @@ def human_level_at(scn, move_idx):
 
 
 def _play(job):
-    exp, method, scenario, scn, chosen, game_id, seed = job
+    exp, method, scenario, scn, chosen, game_id, seed = job[:7]
+    genes = job[7] if len(job) > 7 else {}
     rng = random.Random(seed)
     if "Clear Hash" in _ENG.options:
         _ENG.configure({"Clear Hash": None})
     human_white = (seed % 2 == 0)
-    est = BayesNetEstimator(TABLES, prior=make_prior(chosen))
-    ctrl = METHODS[method](chosen)
+
+    if method == "custom":
+        prior_sd = genes.get("prior_sd", 1.5)
+        dec_w = genes.get("decided_weight", DECIDED_WEIGHT)
+        est = BayesNetEstimator(TABLES, prior=make_prior(chosen, sd=prior_sd), decided_weight=dec_w)
+        ctrl = LevelController(
+            chosen,
+            band=genes.get("band", 2.0),
+            max_step=genes.get("max_step", 0.5),
+            every=int(genes.get("every", 3)),
+            min_moves=int(genes.get("min_moves", 4)),
+            method=genes.get("method", "centroid"),
+        )
+    else:
+        est = BayesNetEstimator(TABLES, prior=make_prior(chosen))
+        ctrl = METHODS[method](chosen)
 
     board = random_opening(_ENG, rng)
     rows, n_human = [], 0
