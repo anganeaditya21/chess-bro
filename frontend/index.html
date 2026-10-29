@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Adaptive Chess Bot</title>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9/assets/chessground.base.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9/assets/chessground.brown.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9/assets/chessground.cburnett.css">
+
+    <style>
+        #evalbar {
+            width: min(92vw, 480px);
+            height: 14px;
+            background: #333;
+            border-radius: 7px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        #evalfill {
+            height: 100%;
+            width: 50%;
+            background: #f5f5f5;
+            transition: width 0.4s;
+        }
+
+        #last {
+            margin: 8px;
+            min-height: 22px;
+            font-weight: bold;
+        }
+
+        #log {
+            width: min(92vw, 480px);
+            font-size: 14px;
+            border-collapse: collapse;
+        }
+
+        #log td,
+        #log th {
+            border-bottom: 1px solid #ccc;
+            padding: 3px 6px;
+            text-align: left;
+        }
+
+        body {
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 16px;
+            background: #f4f1ea;
+        }
+
+        .cg-wrap {
+            width: min(92vw, 480px);
+            height: min(92vw, 480px);
+        }
+
+        #status {
+            margin: 12px;
+            font-size: 18px;
+            min-height: 24px;
+        }
+
+        button {
+            padding: 10px 16px;
+            margin: 4px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <h2>Adaptive Chess Bot</h2>
+
+    <div class="cg-wrap">
+        <div id="evalbar">
+            <div id="evalfill"></div>
+        </div>
+
+        <div id="last"></div>
+        <div id="board" style="width:100%;height:100%"></div>
+    </div>
+
+    <div id="status">Press a button to start</div>
+
+    <!-- Starting rating selection -->
+    <div style="margin:8px">
+        Starting level:
+        <select id="level">
+            <option value="0">0 (easiest)</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3" selected>3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+            <option value="7">7</option>
+            <option value="8">8</option>
+            <option value="9">9 (hardest)</option>
+        </select>
+    </div>
+
+    <!-- Estimated rating display -->
+    <div id="est" style="font-weight:bold;margin:6px">
+        Estimated level: (play a few moves)
+    </div>
+
+    <!-- Adaptive bot level and controller explanation -->
+    <div id="bot" style="font-weight:bold;margin:6px">
+        Bot level: -
+    </div>
+    <div id="why" style="margin:6px;font-size:14px;min-height:20px"></div>
+
+    <div>
+        <button onclick="newGame('white')">New game as White</button>
+        <button onclick="newGame('black')">New game as Black</button>
+    </div>
+
+    <!-- Move history and estimated rating -->
+    <table id="log">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Move</th>
+                <th>Best</th>
+                <th>CPL</th>
+                <th>Label</th>
+                <th>Est.</th>
+                <th>Bot</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+    <div style="font-size:12px;color:#666">Elo is approximate, on an engine scale.</div>
+
+    <script type="module">
+        import { Chessground } from "https://cdn.jsdelivr.net/npm/chessground@9/+esm";
+
+        let playerColor = "white";
+        let currentFen = null;
+
+        let gameLevel = 3;       // Level selected before this game (0-9)
+        let botLevel = 3;         // Current adaptive bot level
+        let sinceUpdate = 0;      // Player moves since controller last acted
+        let botElo = null;
+
+        let moveLog = [];
+        window.getMoveLog = () => moveLog;
+
+        const cg = Chessground(document.getElementById("board"), {
+            movable: { free: false },
+            draggable: { showGhost: true },
+        });
+
+        async function api(path, body) {
+            const r = await fetch(path, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+            });
+
+            if (!r.ok) throw new Error(await r.text());
+            return r.json();
+        }
+
+        function render(state) {
+            currentFen = state.fen;
+
+            const myTurn =
+                state.turn === playerColor && !state.game_over;
+
+            cg.set({
+                fen: state.fen,
+                orientation: playerColor,
+                turnColor: state.turn,
+                check: state.check,
+                lastMove: state.last_move,
+
+                movable: {
+                    free: false,
+                    color: myTurn ? playerColor : undefined,
+                    dests: myTurn
+                        ? new Map(Object.entries(state.dests))
+                        : new Map(),
+                    events: { after: onUserMove },
+                },
+            });
+
+            const s = document.getElementById("status");
+
+            if (state.game_over) {
+                s.textContent = "Game over: " + state.result;
+            } else {
+                s.textContent = myTurn
+                    ? "Your move"
+                    : "Bot is thinking...";
+            }
+
+            document.getElementById("evalfill").style.width =
+                state.eval.win_white + "%";
+        }
+
+        function showBot(decision) {
+            document.getElementById("bot").textContent =
+                `Bot level: ${botLevel.toFixed(1)} of 9` + (botElo ? ` (≈ ${botElo} Elo)` : "");
+
+            if (!decision) return;
+
+            const change = decision.new - decision.old;
+
+            const dir =
+                change > 0.001
+                    ? "up"
+                    : change < -0.001
+                        ? "down"
+                        : "unchanged";
+
+            let text =
+                `Bot level ${dir} (${decision.old} -> ${decision.new}). ` +
+                `Main reason: ${decision.fired[0][0]}`;
+
+            if (
+                Math.abs(decision.raw) >
+                Math.abs(change) + 0.001
+            ) {
+                text += " [limited by a safety guard]";
+            }
+
+            document.getElementById("why").textContent = text;
+        }
+
+        function showAnalysis(a, e) {
+            document.getElementById("last").textContent =
+                `${a.san}: ${a.label.toUpperCase()} ` +
+                `(CPL ${a.cpl}, best was ${a.best_san})`;
+
+            const elo = e.elo ? ` ≈ ${e.elo} Elo (${e.elo_lo}-${e.elo_hi})` : "";
+            document.getElementById("est").textContent =
+                `Estimated level: ${e.mean.toFixed(1)} of 9${elo}, likely range ${e.lo}-${e.hi}, ${e.moves_used} moves counted`;
+
+            const row = document.createElement("tr");
+
+            row.innerHTML =
+                `<td>${moveLog.length}</td>` +
+                `<td>${a.san}</td>` +
+                `<td>${a.best_san}</td>` +
+                `<td>${a.cpl}</td>` +
+                `<td>${a.label}</td>` +
+                `<td>${e.mean.toFixed(1)}</td>` +
+                `<td>${botLevel.toFixed(1)}</td>`;
+
+            document.querySelector("#log tbody").appendChild(row);
+        }
+
+        async function onUserMove(orig, dest) {
+            document.getElementById("status").textContent =
+                "Analysing and thinking...";
+
+            try {
+                const state = await api("/api/move", {
+                    fen: currentFen,
+                    move: orig + dest,
+
+                    history: moveLog.map(a => ({
+                        win_loss: a.win_loss,
+                        win_best: a.win_best,
+                        ply: a.ply,
+                    })),
+
+                    prior_level: gameLevel,
+                    bot_level: botLevel,
+                    since_update: sinceUpdate,
+                });
+
+                botLevel = state.bot.level;
+                botElo = state.bot.elo;
+                sinceUpdate = state.bot.since_update;
+
+                if (state.analysis) {
+                    state.analysis.est = state.estimate.mean;
+                    state.analysis.bot = botLevel;
+
+                    moveLog.push(state.analysis);
+
+                    showAnalysis(state.analysis, state.estimate);
+                }
+
+                showBot(state.bot.decision);
+                render(state);
+
+            } catch (e) {
+                document.getElementById("status").textContent =
+                    "Error: " + e.message;
+            }
+        }
+
+        window.newGame = async (color) => {
+            playerColor = color;
+            gameLevel = Number(
+                document.getElementById("level").value
+            );
+
+            moveLog = [];
+
+            document.querySelector("#log tbody").innerHTML = "";
+            document.getElementById("last").textContent = "";
+            document.getElementById("why").textContent = "";
+
+            document.getElementById("est").textContent =
+                "Estimated level: (play a few moves)";
+
+            const state = await api("/api/new", {
+                player_color: color,
+                level: gameLevel,
+            });
+
+            botLevel = state.bot.level;
+            botElo = state.bot.elo;
+            sinceUpdate = state.bot.since_update;
+
+            showBot(null);
+            render(state);
+        };
+    </script>
+</body>
+
+</html>
