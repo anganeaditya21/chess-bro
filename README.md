@@ -93,41 +93,6 @@ All numbers come from `docs/results.md`. They use simulated players, not people.
 
 Fuzzy centroid and the plain if/else baseline showed no clear difference in tracking error.
 
-## 🚀 Quick start
-
-**Requirements:** Python 3.11+ and a Stockfish UCI binary. The board assets are loaded from a CDN, so the browser needs internet access.
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-pip install -r requirements-dev.txt   # tests and experiments
-
-# Stockfish: defaults to engine/stockfish/stockfish-windows-x86-64-universal.exe
-# Elsewhere, point to your binary:
-$env:STOCKFISH_PATH = "C:\path\to\stockfish.exe"
-
-python -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
-```
-
-Open <http://127.0.0.1:8000>. On Linux or macOS use `export STOCKFISH_PATH=/usr/games/stockfish` and the same `uvicorn` command.
-
-### Docker
-
-```bash
-docker build -t chess-bro .
-docker run -p 8000:8000 chess-bro
-```
-
-The image is based on `python:3.11-slim`, installs Stockfish with `apt-get`, and starts uvicorn on `$PORT` (default 8000). `docs/STATUS.md` includes a Render deployment checklist.
-
-### Tests
-
-```powershell
-python -m pytest -q
-```
-
-18 tests cover analysis, estimator, controller, API and Elo mapping.
 
 ## 🧪 Reproducing the experiments
 
